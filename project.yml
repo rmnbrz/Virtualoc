@@ -30,25 +30,11 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.9"
         CODE_SIGN_STYLE: Automatic
-        GENERATE_INFOPLIST_FILE: YES
+        # Info.plist explicite (Sources/Info.plist) : requis par XcodeGen 2.49,
+        # qui refuse un bloc info: sans chemin ("path": Nothing found).
+        # Il contient les permissions FR, les modes arrière-plan (audio+location)
+        # et le partage de fichiers (dépôt du fichier de pairing via Documents).
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Sources/Info.plist
     info:
-      properties:
-        NSLocationWhenInUseUsageDescription: "Virtualoc utilise votre position réelle uniquement pour centrer la carte et afficher la position simulée choisie."
-        NSLocationAlwaysAndWhenInUseUsageDescription: "Virtualoc maintient la position simulée en arrière-plan pendant que vous utilisez d'autres apps."
-        # Permet de déposer le fichier d'autorisation (pairing) dans Documents
-        # via l'app Fichiers ou le partage de fichiers iTunes.
-        UIFileSharingEnabled: true
-        LSSupportsOpeningDocumentsInPlace: true
-        UIBackgroundModes:
-          - audio
-          - location
-        UILaunchScreen: {}
-        UISupportedInterfaceOrientations:
-          - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
-        UISupportedInterfaceOrientations~ipad:
-          - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationPortraitUpsideDown
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
+      path: Sources/Info.plist

@@ -29,7 +29,7 @@ echo "    Connecté en tant que : $LOGIN"
 [ -f .github/workflows/build-ipa.yml ] || echo "    [!] Workflow CI introuvable : la compilation automatique ne démarrera pas."
 
 REPO="Virtualoc"
-MSG="Virtualoc : premier envoi (moteur réel branché, CI sans Mac)"
+MSG="Virtualoc : mise à jour du projet"
 
 echo "==> Préparation du dépôt local..."
 [ -d .git ] || git init -b main >/dev/null
@@ -55,6 +55,20 @@ echo "==> Dépôt GitHub '$REPO'..."
 if gh repo view "$LOGIN/$REPO" >/dev/null 2>&1; then
     echo "    Le dépôt existe déjà : simple mise à jour par push."
     git remote get-url origin >/dev/null 2>&1 || git remote add origin "https://github.com/$LOGIN/$REPO.git"
+    # Réalignement d'historique avant le push (dossier redézippe, .git recréé :
+    # historique local sans lien avec GitHub -> push refusé). reset --soft
+    # rebranche HEAD sur origin/main SANS toucher aux fichiers sur le disque.
+    git fetch origin >/dev/null 2>&1
+    if git rev-parse --verify origin/main >/dev/null 2>&1; then
+        if ! git merge-base --is-ancestor origin/main HEAD 2>/dev/null; then
+            echo "    Historique local différent de GitHub : réalignement (vos fichiers sont conservés)..."
+            git reset --soft origin/main >/dev/null
+            if ! git diff --cached --quiet; then
+                git commit -m "$MSG" >/dev/null
+                echo "    Commit recréé sur la base GitHub : $MSG"
+            fi
+        fi
+    fi
     git push -u origin main
 else
     echo "    Création du dépôt public et premier push..."

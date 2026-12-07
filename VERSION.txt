@@ -1,0 +1,31 @@
+Virtualoc — historique des archives versionnées
+================================================
+Convention : chaque archive livrée s'appelle Virtualoc-vMAJOR.MINOR.zip
+et n'est jamais écrasée. Incrémenter MINOR pour un correctif ou un ajout,
+MAJOR pour une évolution importante du projet.
+
+v1.4 — déc. 2026
+  - push-github.ps1/.sh corrigés : après un redézipage propre, le .git
+    local recréé n'a plus aucun lien avec l'historique GitHub et le push
+    était refusé ("fetch first"). Le script réaligne maintenant HEAD sur
+    origin/main (reset --soft, fichiers intacts) et re-commit les
+    différences par-dessus avant de pousser.
+
+v1.3 — déc. 2026
+  - Correction CI : XcodeGen 2.49 refusait project.yml ("path": Nothing
+    found sur le bloc info: sans chemin). Passage à un vrai fichier
+    Sources/Info.plist référencé (permissions FR, arrière-plan, partage
+    de fichiers), GENERATE_INFOPLIST_FILE: NO.
+
+v1.2 — déc. 2026
+  - push-github.ps1 corrigé : garde-fou limité aux vrais fichiers de
+    pairing (faux positif sur PairingStore.swift / PairingFileCheck.swift),
+    script 100 % ASCII pour PowerShell 5.1, .gitattributes (LF forcé).
+
+v1.1 — déc. 2026
+  - Ajout des scripts de push GitHub CLI : push-github.ps1 (Windows)
+    et push-github.sh (macOS/Linux).
+
+v1.0 — déc. 2026
+  - Première archive Virtualoc : projet renommé, moteur réel branché
+    (cœur LocSim MIT + idevice en CI), workflow GitHub Actions sans Mac.

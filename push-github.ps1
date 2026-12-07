@@ -58,7 +58,7 @@ if (-not (Test-Path ".github\workflows\build-ipa.yml")) {
 }
 
 $RepoName  = "Virtualoc"
-$CommitMsg = "Virtualoc : premier envoi (moteur reel branche, CI sans Mac)"
+$CommitMsg = "Virtualoc : mise a jour du projet"
 
 Write-Host "==> Preparation du depot local..."
 if (-not (Test-Path ".git")) {
@@ -96,6 +96,27 @@ if ($LASTEXITCODE -eq 0) {
     $remote = git remote get-url origin 2>$null
     if (-not $remote) {
         git remote add origin "https://github.com/$Login/$RepoName.git"
+    }
+    # Realignement d'historique AVANT le push.
+    # Cas vise : le dossier a ete re-dezippe proprement et le .git local a
+    # ete recree. Son historique n'a alors AUCUN lien avec celui de GitHub
+    # et le push est refuse ("fetch first" / non-fast-forward).
+    # On rebranche HEAD sur origin/main avec reset --soft : les fichiers
+    # sur le disque ne sont PAS touches, seul l'historique est realigne.
+    # Les differences (nouvelle version) sont ensuite re-committees par-dessus.
+    git fetch origin 2>$null | Out-Null
+    git rev-parse --verify origin/main 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+        git merge-base --is-ancestor origin/main HEAD 2>$null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "    Historique local different de GitHub : realignement (vos fichiers sont conserves)..."
+            git reset --soft origin/main | Out-Null
+            git diff --cached --quiet
+            if ($LASTEXITCODE -ne 0) {
+                git commit -m $CommitMsg | Out-Null
+                Write-Host "    Commit recree sur la base GitHub : $CommitMsg"
+            }
+        }
     }
     git push -u origin main
     if ($LASTEXITCODE -ne 0) { exit 1 }
