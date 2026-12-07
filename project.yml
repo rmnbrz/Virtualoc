@@ -1,0 +1,54 @@
+name: Virtualoc
+options:
+  bundleIdPrefix: com.example
+  developmentLanguage: fr
+  deploymentTarget:
+    iOS: "17.4"
+  createIntermediateGroups: true
+
+packages:
+  LocSimCore:
+    path: Packages/LocSimCore
+
+targets:
+  Virtualoc:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - Resources
+    dependencies:
+      - package: LocSimCore
+      # Bibliothèque idevice (jkcoxson) : téléchargée par la CI dans Frameworks/
+      # avant la génération du projet (voir .github/workflows/build-ipa.yml).
+      # Sur un Mac local, placez-y IDevice.xcframework (release v0.1.68).
+      - framework: Frameworks/IDevice.xcframework
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.Virtualoc
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.9"
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: YES
+    info:
+      properties:
+        NSLocationWhenInUseUsageDescription: "Virtualoc utilise votre position réelle uniquement pour centrer la carte et afficher la position simulée choisie."
+        NSLocationAlwaysAndWhenInUseUsageDescription: "Virtualoc maintient la position simulée en arrière-plan pendant que vous utilisez d'autres apps."
+        # Permet de déposer le fichier d'autorisation (pairing) dans Documents
+        # via l'app Fichiers ou le partage de fichiers iTunes.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UIBackgroundModes:
+          - audio
+          - location
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight

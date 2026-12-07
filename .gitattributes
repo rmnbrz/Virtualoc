@@ -1,0 +1,11 @@
+# Fins de ligne LF partout (y compris sous Windows) :
+# supprime les avertissements "LF will be replaced by CRLF"
+# et garantit des fichiers identiques en CI macOS.
+* text=auto eol=lf
+
+# Fichiers binaires éventuels
+*.xcframework binary
+*.a binary
+*.ipa binary
+*.png binary
+*.jpg binary

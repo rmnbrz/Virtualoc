@@ -1,0 +1,190 @@
+import SwiftUI
+import MapKit
+
+/// Recherche d'adresse via MapKit (service Apple), sans clé ni compte.
+enum PlaceSearch {
+    static func search(_ query: String) async -> [Place] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return [] }
+        return await withCheckedContinuation { continuation in
+            let request = MKLocalSearch.Request()
+            request.naturalLanguageQuery = trimmed
+            MKLocalSearch(request: request).start { response, _ in
+                let places = (response?.mapItems ?? []).compactMap { item -> Place? in
+                    guard let coordinate = item.placemark.location?.coordinate else { return nil }
+                    let name = item.name ?? item.placemark.name ?? trimmed
+                    return Place(name: name, latitude: coordinate.latitude, longitude: coordinate.longitude)
+                }
+                continuation.resume(returning: places)
+            }
+        }
+    }
+}
+
+/// Carte plein écran : touchez pour déposer l'épingle, cherchez une adresse,
+/// ou recentrez sur votre position réelle.
+struct MapPanelView: View {
+    @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var setup: SetupChecker
+    @EnvironmentObject private var engine: CoreEngineAdapter
+
+    @State private var cameraPosition: MapCameraPosition = .automatic
+    @State private var searchResults: [Place] = []
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            mapView
+            searchBar
+                .padding(DS.spacing)
+            VStack {
+                Spacer()
+                HStack(alignment: .bottom) {
+                    coordinateBadge
+                    Spacer()
+                    myPositionButton
+                }
+                .padding(DS.spacing)
+            }
+        }
+    }
+
+    // MARK: - Carte
+
+    private var mapView: some View {
+        MapReader { proxy in
+            Map(position: $cameraPosition) {
+                if let selected = appState.selectedCoordinate {
+                    Marker(appState.selectedName, coordinate: selected)
+                        .tint(DS.realBlue)
+                }
+                if let simulated = simulatedCoordinate {
+                    Marker("Position simulée", coordinate: simulated)
+                        .tint(DS.stopRed)
+                }
+            }
+            .mapStyle(.standard(elevation: .flat))
+            .onTapGesture { point in
+                if let coordinate: CLLocationCoordinate2D = proxy.convert(point, from: .local) {
+                    appState.setCoordinate(latitude: coordinate.latitude,
+                                           longitude: coordinate.longitude,
+                                           name: "Épingle déposée")
+                }
+            }
+        }
+        .ignoresSafeArea()
+    }
+
+    private var simulatedCoordinate: CLLocationCoordinate2D? {
+        switch engine.state {
+        case .activePoint(_, let lat, let lon, _), .route(_, let lat, let lon, _):
+            return CLLocationCoordinate2D(latitude: lat, longitude: lon)
+        case .idle:
+            return nil
+        }
+    }
+
+    // MARK: - Recherche
+
+    private var searchBar: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField("Rechercher une adresse ou un lieu", text: $appState.searchText)
+                    .textFieldStyle(.plain)
+                    .submitLabel(.search)
+                    .onSubmit { runSearch() }
+                if !appState.searchText.isEmpty {
+                    Button("OK") { runSearch() }
+                        .font(.headline)
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 52)
+            .background(Color(.secondarySystemBackground))
+            .clipShape(RoundedRectangle(cornerRadius: DS.cornerRadius))
+            .shadow(color: Color.black.opacity(0.08), radius: 6, y: 2)
+
+            if !searchResults.isEmpty {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(searchResults) { place in
+                            Button {
+                                appState.setPlace(place)
+                                focus(on: place.coordinate)
+                                searchResults = []
+                                appState.searchText = ""
+                            } label: {
+                                HStack {
+                                    Image(systemName: "mappin.circle.fill")
+                                        .foregroundStyle(DS.accent)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(place.name).font(.subheadline.weight(.medium)).lineLimit(1)
+                                        Text("\(CoordinateParser.format(place.latitude))°, \(CoordinateParser.format(place.longitude))°")
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                }
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: 48)
+                            }
+                            .buttonStyle(.plain)
+                            if place.id != searchResults.last?.id { Divider() }
+                        }
+                    }
+                }
+                .frame(maxHeight: 240)
+                .cardStyle()
+            }
+        }
+    }
+
+    private func runSearch() {
+        let query = appState.searchText
+        Task {
+            searchResults = await PlaceSearch.search(query)
+        }
+    }
+
+    // MARK: - Boutons carte
+
+    private var myPositionButton: some View {
+        Button {
+            setup.requestLocation()
+            if let real = setup.lastRealCoordinate {
+                focus(on: real)
+                appState.setCoordinate(latitude: real.latitude, longitude: real.longitude, name: "Ma position réelle")
+            }
+        } label: {
+            Label("Ma position", systemImage: "location.fill")
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 16)
+                .frame(minHeight: 48)
+                .background(Color(.secondarySystemBackground))
+                .clipShape(Capsule())
+                .shadow(color: Color.black.opacity(0.10), radius: 6, y: 2)
+        }
+        .accessibilityLabel("Centrer la carte sur ma position réelle")
+    }
+
+    private var coordinateBadge: some View {
+        Group {
+            if let lat = appState.selectedLatitude, let lon = appState.selectedLongitude {
+                Text("\(CoordinateParser.format(lat))°, \(CoordinateParser.format(lon))°")
+            } else {
+                Text("Touchez la carte pour déposer une épingle")
+            }
+        }
+        .font(.caption.monospaced())
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial)
+        .clipShape(Capsule())
+    }
+
+    private func focus(on coordinate: CLLocationCoordinate2D) {
+        let region = MKCoordinateRegion(center: coordinate,
+                                        span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05))
+        cameraPosition = .region(region)
+    }
+}

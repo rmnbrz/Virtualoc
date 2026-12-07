@@ -1,0 +1,22 @@
+# Téléchargé par la CI (ou à placer manuellement sur Mac) — ne pas versionner
+Frameworks/
+*.xcframework
+
+# Artefacts de compilation
+*.ipa
+Payload/
+*.xcarchive
+DerivedData/
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+
+# Secrets et données d'appareil — ne JAMAIS versionner
+*.plist
+!**/InfoPlist.strings
+rppairing.plist
+rp_pairing_file.plist
+pairingFile.plist
+*.mobiledevicepairing
+favoris.json
+recents.json

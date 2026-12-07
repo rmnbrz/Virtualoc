@@ -1,0 +1,88 @@
+name: Compiler Virtualoc (IPA)
+
+# Compilation sans Mac : GitHub Actions utilise un Mac dans le cloud.
+# Le fichier project.yml, Sources/, Resources/, Packages/ et .github/
+# doivent être à la RACINE du dépôt GitHub (pas dans un sous-dossier).
+#
+# Astuce budget : un dépôt PUBLIC donne des minutes Actions illimitées
+# sur les runners standard. Ce projet ne contient aucun secret
+# (le fichier de pairing ne doit JAMAIS être versionné).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Compiler l'IPA non signé
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Récupérer le projet
+        uses: actions/checkout@v4
+
+      - name: Choisir Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Télécharger IDevice.xcframework (idevice v0.1.68)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IDEVICE_VERSION: v0.1.68
+          IDEVICE_SHA256: c9eccdd1942de756d746a2569d93302774ab0eff1cff314ec8118f768b3d8dc7
+        run: |
+          for try in 1 2 3 4 5; do
+            gh release download "$IDEVICE_VERSION" -R jkcoxson/idevice --clobber \
+              -p "idevice-xcframework-$IDEVICE_VERSION.zip" -O idevice.zip && break
+            [ "$try" -lt 5 ] || exit 1
+            sleep 10
+          done
+          echo "$IDEVICE_SHA256  idevice.zip" | shasum -a 256 -c -
+          unzip -q idevice.zip -d idevice
+          mkdir -p Frameworks
+          mv idevice/swift/IDevice.xcframework Frameworks/
+
+      - name: Installer XcodeGen
+        run: brew install xcodegen
+
+      - name: Générer le projet Xcode
+        run: xcodegen generate
+
+      - name: Résoudre le package local LocSimCore
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project Virtualoc.xcodeproj \
+            -scheme Virtualoc
+
+      - name: Compiler (sans signature)
+        run: |
+          xcodebuild clean archive \
+            -project Virtualoc.xcodeproj \
+            -scheme Virtualoc \
+            -configuration Release \
+            -archivePath "$RUNNER_TEMP/Virtualoc.xcarchive" \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_IDENTITY='' \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Fabriquer l'IPA
+        run: |
+          mkdir -p Payload
+          cp -R "$RUNNER_TEMP/Virtualoc.xcarchive/Products/Applications/Virtualoc.app" Payload/
+          zip -r Virtualoc-unsigned.ipa Payload
+
+      - name: Publier l'IPA en pièce jointe
+        uses: actions/upload-artifact@v4
+        with:
+          name: Virtualoc-unsigned-ipa
+          path: Virtualoc-unsigned.ipa
+          retention-days: 14

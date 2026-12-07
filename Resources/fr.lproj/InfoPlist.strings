@@ -1,0 +1,3 @@
+/* Textes de permission affichés par iOS — Virtualoc */
+"NSLocationWhenInUseUsageDescription" = "Virtualoc utilise votre position réelle uniquement pour centrer la carte et afficher la position simulée choisie.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Virtualoc maintient la position simulée en arrière-plan pendant que vous utilisez d'autres apps.";
