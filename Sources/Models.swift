@@ -3,11 +3,12 @@ import CoreLocation
 
 extension CLLocationCoordinate2D {
     /// Distance en mètres vers une autre coordonnée.
-    /// `distance(to:)` existe sur `CLLocation`, pas sur la coordonnée :
-    /// cette extension permet d'écrire `a.coordinate.distance(to: b.coordinate)`.
+    /// Sur `CLLocation`, la méthode s'appelle `distance(from:)` ; elle n'existe
+    /// pas sur la coordonnée : cette extension permet d'écrire
+    /// `a.coordinate.distance(to: b.coordinate)` dans le reste du code.
     func distance(to other: CLLocationCoordinate2D) -> Double {
         CLLocation(latitude: latitude, longitude: longitude)
-            .distance(to: CLLocation(latitude: other.latitude, longitude: other.longitude))
+            .distance(from: CLLocation(latitude: other.latitude, longitude: other.longitude))
     }
 }
 

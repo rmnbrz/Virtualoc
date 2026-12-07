@@ -4,6 +4,12 @@ Convention : chaque archive livrée s'appelle Virtualoc-vMAJOR.MINOR.zip
 et n'est jamais écrasée. Incrémenter MINOR pour un correctif ou un ajout,
 MAJOR pour une évolution importante du projet.
 
+v1.6 — déc. 2026
+  - Compilation Swift : il ne restait qu'1 erreur (les correctifs v1.5
+    sont validés par le compilateur). Dans l'extension distance(to:) de
+    Models.swift, l'appel interne sur CLLocation utilisait le mauvais
+    label : la méthode Apple s'appelle distance(from:), pas distance(to:).
+
 v1.5 — déc. 2026
   - Corrections de compilation Swift (première passe Actions au-delà de
     XcodeGen : LocSimCore compile, l'app non) :
