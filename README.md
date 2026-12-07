@@ -1,107 +1,207 @@
 # Virtualoc
 
-Réécriture en français, simplifiée et ergonomique du concept de RouteLocation :
-**déplacer la position GPS de l'appareil, d'un point au prochain, sans ordinateur au quotidien.**
+[![Compilation](https://img.shields.io/github/actions/workflow/status/rmnbrz/Virtualoc/build-ipa.yml?branch=main&label=Compilation%20IPA)](https://github.com/rmnbrz/Virtualoc/actions/workflows/build-ipa.yml)
+[![Release](https://img.shields.io/github/v/release/rmnbrz/Virtualoc?label=Release)](https://github.com/rmnbrz/Virtualoc/releases)
+![iOS](https://img.shields.io/badge/iOS-17.4%2B-blue)
+![Interface](https://img.shields.io/badge/Interface-Fran%C3%A7ais-green)
 
-> État du projet : interface complète en français, **moteur réel branché**.
-> Le cœur de liaison à l'appareil (pairing, tunnel, canal de simulation Apple)
-> vient du projet LocSim (licence MIT, voir `THIRD_PARTY/`) et est piloté par
-> notre adaptateur `CoreEngineAdapter`. Un moteur simulé (« Mock ») reste
-> disponible dans le code pour les aperçus et tests d'interface.
+**Virtualoc déplace la position de votre iPhone ou iPad d'un point au prochain,
+directement sur l'appareil — sans ordinateur au quotidien.**
 
-## 1. Le concept simplifié
+Vous choisissez un point sur la carte, vous touchez « Direct » ou « Trajet »,
+et les autres applications voient cette position. Pour revenir à la réalité,
+un bouton : « Position réelle ».
 
-**Pas d'itinéraire multi-points.** On enchaîne les points un par un :
+C'est une réécriture en français, simplifiée et ergonomique du concept de
+RouteLocation (lui-même dans la famille des outils StikDebug/LocSim) :
+**pas d'itinéraire multi-points** — on enchaîne les points un par un.
 
-- **Point de départ (A)** — automatique : votre position réelle si rien n'est
-  simulé, sinon le **dernier point créé** (destination atteinte ou arrêt en route).
-- **Prochain point (B)** — au choix : épingle sur la carte, recherche d'adresse,
-  coordonnées saisies, favori ou récent.
-- Deux façons de rejoindre B :
+> **En bref**
+> - 📍 Saut direct (plafonné à 1 par minute) ou trajet continu A → B à la vitesse de votre choix
+> - 🇫🇷 Interface entièrement en français, coordonnées à virgule acceptées (« 48,8566 »)
+> - 🖥️ Aucun ordinateur au quotidien : installation unique, usage 100 % sur l'iPad
+> - 📱 iPhone et iPad natifs (iOS 17.4+), écran unique pensé pour l'iPad
+
+---
+
+## Sommaire
+
+- [Fonctionnement](#fonctionnement)
+- [Fonctionnalités](#fonctionnalités)
+- [Installation](#installation)
+- [Utilisation au quotidien](#utilisation-au-quotidien)
+- [Prérequis et limites importantes](#prérequis-et-limites-importantes)
+- [Dépannage](#dépannage)
+- [Compiler soi-même (sans Mac)](#compiler-soi-même-sans-mac)
+- [Publier une release](#publier-une-release)
+- [Architecture](#architecture)
+- [Crédits et licences](#crédits-et-licences)
+
+## Fonctionnement
+
+Virtualoc utilise le **service de localisation de développement d'Apple** —
+celui que Xcode utilise pour dire à un simulateur « tu es ici » — directement
+depuis l'iPad, via le fichier d'autorisation de pairing propre à votre appareil
+et un tunnel local (LocalDevVPN). Aucun serveur tiers, aucune position envoyée
+ailleurs : tout se passe entre votre appareil et les services iOS.
+
+Le **point de départ est toujours automatique** :
+
+- si rien n'est simulé : c'est votre **position réelle** ;
+- sinon : le **dernier point créé** (destination atteinte ou arrêt en cours de trajet).
+
+Vous choisissez ensuite le prochain point (épingle sur la carte, recherche
+d'adresse, coordonnées, favori, point récent) et la façon de l'atteindre.
+
+## Fonctionnalités
 
 | Mode | Comportement |
 |---|---|
-| **Direct** | Saut instantané de A vers B, **plafonné à 1 saut par minute** (compte à rebours affiché, bouton désactivé pendant le délai) |
-| **Trajet A → B** | Déplacement continu de A vers B, en ligne droite, à la **vitesse définie dans les paramètres** (À pied 5 / Vélo 15 / Voiture 50 km/h ou réglage fin, enregistrée comme vitesse par défaut). « Arrêter le trajet ici » conserve la position atteinte comme nouveau départ. |
+| **Direct** | Saut instantané du départ vers le point choisi, **plafonné à 1 saut par minute** (compte à rebours affiché, bouton bloqué pendant le délai) |
+| **Trajet A → B** | Déplacement continu, en ligne droite, à la **vitesse enregistrée dans les paramètres** (préréglages À pied 5 / Vélo 15 / Voiture 50 km/h, ou réglage fin au curseur). « Arrêter le trajet ici » conserve la position atteinte comme nouveau départ. |
 
-À l'arrivée (dans les deux modes), B devient le nouveau point de départ du
-prochain déplacement. « Revenir à la position réelle » arrête tout et le
-départ redevient votre position réelle.
+Autour de ces deux modes :
 
-> Interprétation appliquée : « capé à 1/minute » = **1 déplacement direct
-> maximum par minute**. Si vous visiez plutôt une avance par paliers chaque
-> minute, dites-le : c'est un réglage d'une ligne dans le moteur.
+- **Checklist guidée** au premier écran : Wi-Fi, LocalDevVPN, fichier de
+  pairing, autorisation de localisation — chaque étape est expliquée en
+  français avec l'action à faire.
+- **Import du fichier de pairing** intégré (bouton dans la checklist).
+- **Favoris en pastilles** et **points récents** : vos lieux habituels en un toucher.
+- **Recherche d'adresse** via le service Apple (sans clé ni compte).
+- **Bandeau de statut permanent** pendant une simulation ou un trajet.
+- **Erreurs en français**, avec la cause probable et le geste correctif.
+- **Cibles tactiles de 56 pt**, Dynamic Type et libellés VoiceOver en français.
 
-## 2. Ce qui change par rapport à RouteLocation (original)
+### Virtualoc ou RouteLocation ?
 
-| Aspect | RouteLocation (original) | Virtualoc (cette réécriture) |
+| Aspect | RouteLocation (original) | Virtualoc |
 |---|---|---|
 | Langue | Chinois traditionnel par défaut, anglais en option, pas de français | **Français intégral**, erreurs comprises |
-| Appareil cible | iPhone uniquement (mode compatibilité sur iPad) | **iPhone + iPad natif**, conçu pour un iPad 6 (9,7") |
-| Navigation | Onglets : carte, routes, favoris, réglages… | **Un seul écran** : carte + panneau de contrôle côte à côte sur iPad |
-| Concept | Itinéraires multi-points éditables, boucles, GPX… | **Enchaînement de points un par un** : départ automatique → prochain point |
-| Vitesse | Réglée à chaque itinéraire | **Paramètre enregistré** : la vitesse par défaut des trajets |
-| Installation | Diagnostic noyé dans les réglages | **Checklist guidée** : Wi-Fi, LocalDevVPN, fichier de pairing, localisation |
-| Coordonnées | Format anglo-saxon | **Virgule française acceptée** (« 48,8566 ») |
-| Erreurs | Messages techniques (« heartbeat », codes) | Messages humains en français + action corrective |
+| Appareil | iPhone uniquement (mode compatibilité sur iPad) | **iPhone + iPad natif**, conçu pour un iPad 6 (9,7") |
+| Navigation | Onglets : carte, routes, favoris, réglages… | **Un seul écran** : carte + panneau de contrôle |
+| Concept | Itinéraires multi-points éditables, boucles, GPX… | **Points enchaînés un par un**, départ automatique |
+| Vitesse | Réglée à chaque itinéraire | **Paramètre enregistré** (vitesse par défaut des trajets) |
+| Installation | Diagnostic noyé dans les réglages | **Checklist guidée** étape par étape |
 
-## 3. Ergonomie pensée pour l'iPad 6 (A10, 32 Go, iPadOS 17.7.11)
+## Installation
 
-- **Carte 2/3 + panneau 1/3** en paysage sur iPad ; empilé en portrait ou sur iPhone.
-- **Cibles tactiles de 56 pt minimum** pour les actions principales.
-- **Favoris en pastilles** : un toucher pour retrouver un lieu fréquent.
-- **Bandeau de statut permanent** pendant une simulation ou un trajet.
-- **Sobriété stockage** : favoris en JSON local (quelques Ko), aucun cache forcé.
-- **Accessibilité** : Dynamic Type, libellés VoiceOver en français.
+### Ce qu'il vous faut (une seule fois)
 
-## 4. Compiler SANS Mac — via GitHub Actions (recommandé si vous n'avez pas de Mac)
+| Prérequis | Détail |
+|---|---|
+| iPhone ou iPad | iOS / iPadOS **17.4 ou supérieur** (développé et testé pour un iPad 6 A1893 sous iPadOS 17.7.11) |
+| Mode développeur | Réglages → Confidentialité et sécurité → **Mode développeur** (avec un code d'appareil) |
+| SideStore | Pour installer l'IPA avec votre Apple ID gratuit (signature 7 jours, renouvellement automatique sur le réseau Wi-Fi domestique) |
+| LocalDevVPN | Application gratuite sur l'App Store : elle fournit le tunnel local indispensable |
+| Fichier de pairing | Propre à **votre** appareil, généré une seule fois sur ordinateur (voir ci-dessous) |
+| Wi-Fi | Nécessaire pour établir la connexion au départ de chaque session |
 
-Le projet contient déjà le workflow `.github/workflows/build-ipa.yml` :
-GitHub compile sur un Mac dans le cloud et publie l'IPA en pièce jointe.
+### Étapes
 
-### Étapes, depuis un PC Windows
+1. **Téléchargez l'IPA** depuis la page [Releases](https://github.com/rmnbrz/Virtualoc/releases)
+   (asset `Virtualoc-v…-unsigned.ipa`). C'est la voie recommandée : l'IPA y est
+   conservée durablement. Alternative : onglet Actions → dernier run réussi →
+   artifact `Virtualoc-unsigned-ipa` (conservé 14 jours).
+2. Sur l'iPad, installez l'IPA via **SideStore** (SideStore → + → choisir le
+   fichier dans l'app Fichiers). SideStore signe l'app avec votre Apple ID.
+3. Activez le **Mode développeur** si ce n'est pas déjà fait.
+4. Générez le **fichier de pairing de cet iPad** sur un ordinateur, une seule
+   fois : avec [iLoader](https://github.com/PaoloTrash/iLoader) (ou équivalent),
+   utilisez **Export** pour produire le fichier Remote Pairing
+   (`rp_pairing_file.plist`) de cet appareil précis.
+   Transférez-le sur l'iPad (AirDrop, app Fichiers, ou partage de fichiers
+   iTunes vers Documents), puis dans Virtualoc touchez
+   **« Importer le fichier d'autorisation »** dans la checklist.
+   ⚠️ Ce fichier est un secret d'appareil : ne le partagez jamais, ne le
+   publiez jamais, ne le versionnez jamais (il est exclu par `.gitignore`).
+5. Ouvrez **LocalDevVPN** et touchez **Connecter**.
+6. Ouvrez **Virtualoc** : la checklist doit être au vert (Wi-Fi, VPN, pairing).
+   Au premier lancement, la connexion de départ peut prendre quelques secondes
+   (montage de l'image développeur DDI, ~20 Mo téléchargés une seule fois).
+7. **Premier test** : choisissez un point, touchez **Direct**, puis ouvrez
+   **Plans** pour vérifier que la position suit. Terminez par
+   « Revenir à la position réelle ».
 
-**Méthode rapide — script GitHub CLI fourni :**
-après avoir dézippé le projet, ouvrez PowerShell dans le dossier et lancez :
+## Utilisation au quotidien
+
+Le rituel tient en trois gestes :
+
+1. **LocalDevVPN → Connecter** (si ce n'est pas déjà fait).
+2. **Virtualoc** : choisissez le point (carte, recherche, favori…), puis
+   **Direct** (saut immédiat, 1 par minute maximum) ou **Trajet A → B**
+   (déplacement à la vitesse par défaut, modifiable dans le panneau Trajet).
+3. Ouvrez l'application cible : elle lit la position simulée.
+   Si elle était déjà ouverte, **fermez-la complètement** puis rouvrez-la
+   pour qu'elle relise la position.
+
+Pour revenir à la normale : bouton **« Revenir à la position réelle »** —
+la simulation s'efface et la position réelle reprend le relais.
+
+Notes d'usage :
+
+- Pendant un trajet, le bandeau de statut indique la position courante ;
+  « Arrêter le trajet ici » fait de ce point le nouveau départ.
+- Gardez Virtualoc ouverte ou en arrière-plan pendant la simulation :
+  iOS réinitialise la position simulée si le canal reste silencieux trop
+  longtemps (Virtualoc renvoie donc la position toutes les 30 secondes).
+- Les coordonnées acceptent la **virgule française** comme le point décimal.
+
+## Prérequis et limites importantes
+
+À lire avant de vous lancer — ce sont des limites d'Apple et du modèle
+d'appareil, pas de l'application :
+
+- **Pas de GPS matériel sur les iPad Wi-Fi** (ex. iPad 6 A1893) : la position
+  simulée fonctionne pour les applications standards, mais le test dans
+  **Plans** est indispensable avant de s'en servir avec une app exigeante.
+- **Signature gratuite = 7 jours** : SideStore renouvelle automatiquement
+  l'app en arrière-plan (même Wi-Fi domestique, appareil en charge de
+  préférence, LocalDevVPN actif, SideStore non fermé de force). Ce
+  renouvellement reste « au mieux » : pensez à rouvrir SideStore de temps
+  en temps. Un compte Apple Developer payant (99 $/an) supprime cette limite.
+- **L'adresse IP ne change pas** : seule la position système est simulée.
+  Les services qui croisent IP et position le verront.
+- **Redémarrage / mise à jour iOS** : le tunnel et l'image développeur sont
+  à remonter (reconnecter LocalDevVPN, rouvrir Virtualoc). Un changement de
+  code d'appareil ou une réinitialisation invalide le fichier de pairing :
+  il faudra le régénérer.
+- **Responsabilité** : certaines applications interdisent les fausses
+  positions dans leurs conditions d'utilisation et peuvent suspendre un
+  compte. Virtualoc est un outil technique ; à vous de l'utiliser dans un
+  cadre légitime et à vos risques.
+
+## Dépannage
+
+| Symptôme | Vérification |
+|---|---|
+| La checklist bloque sur « LocalDevVPN » | Ouvrez LocalDevVPN, touchez **Connecter**, attendez « Connecté », puis revenez dans Virtualoc |
+| « Fichier d'autorisation manquant » | Importez le fichier de pairing **de cet appareil** via le bouton de la checklist ; un fichier d'un autre appareil ne fonctionnera pas |
+| La position ne change pas dans l'app cible | Fermez complètement l'app cible et rouvrez-la ; vérifiez le bandeau de statut de Virtualoc |
+| Erreur au premier lancement | Laissez le montage DDI se terminer (quelques dizaines de secondes), restez sur le Wi-Fi, puis réessayez |
+| La simulation « retombe » sur la vraie position | Virtualoc a été fermée de force, le Wi-Fi a coupé ou le VPN est tombé : reconnectez dans l'ordre VPN → Virtualoc |
+| SideStore signale une signature expirée | Ouvrez SideStore sur le même Wi-Fi que d'habitude et laissez-le rafraîchir les apps |
+
+## Compiler soi-même (sans Mac)
+
+Le projet se compile **sans Mac** via GitHub Actions : le workflow
+`.github/workflows/build-ipa.yml` tourne sur un Mac dans le cloud, télécharge
+et vérifie (SHA-256) le framework `IDevice.xcframework`, génère le projet
+XcodeGen et produit `Virtualoc-unsigned.ipa` en artifact.
+
+Depuis un PC Windows, le script fourni fait tout :
 
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\push-github.ps1
 ```
 
-Le script (`push-github.ps1` sous Windows, `push-github.sh` sous macOS/Linux)
-vérifie GitHub CLI et Git, vous connecte si besoin, crée le dépôt public
-`Virtualoc` et pousse le code. Il refuse de versionner tout fichier de
-pairing. Prérequis : `winget install GitHub.cli` et `winget install Git.Git`.
+(`push-github.sh` sous macOS/Linux.) Il vérifie Git et GitHub CLI, vous
+connecte, crée le dépôt public `Virtualoc` s'il n'existe pas, refuse de
+versionner tout fichier de pairing, puis pousse le code — le build démarre
+automatiquement. 💡 Un dépôt **public** donne des minutes GitHub Actions
+illimitées sur les runners standard.
 
-**Méthode manuelle, par le site web :**
-
-1. Créez un compte gratuit sur **github.com**.
-2. Créez un nouveau dépôt **public** nommé par exemple `Virtualoc`.
-   💡 Un dépôt public donne des **minutes GitHub Actions illimitées** sur les
-   runners standard : les compilations répétées ne consomment aucun quota.
-   Ce projet ne contient aucun secret — le fichier de pairing ne doit
-   jamais être versionné (voir `.gitignore`).
-3. Ajoutez les fichiers du projet **à la racine du dépôt** (pas dans un
-   sous-dossier) : `project.yml`, les dossiers `Sources/`, `Resources/`,
-   `Packages/`, `THIRD_PARTY/` et `.github/`.
-   → Sur GitHub : **Add file → Upload files**, glissez le *contenu* du
-   dossier `Virtualoc` téléchargé ici, puis **Commit**.
-4. Onglet **Actions** du dépôt → le workflow « Compiler Virtualoc (IPA) »
-   démarre automatiquement (ou bouton **Run workflow**).
-5. Attendez la fin (quelques minutes) → ouvrez le run → section
-   **Artifacts** → téléchargez `Virtualoc-unsigned-ipa`.
-6. Dézippez : vous obtenez `Virtualoc-unsigned.ipa`.
-7. Sur l'iPad : ouvrez **SideStore → +** → choisissez l'IPA dans Fichiers.
-   SideStore le signe avec votre Apple ID et l'installe.
-
-⚠️ Le moteur réel est branché (§5) : l'IPA produit par cette CI est
-l'app complète. Au tout premier build, il est possible qu'un ajustement
-de compilation soit nécessaire — l'erreur exacte s'affiche dans l'onglet
-**Actions** (logs du job), et elle se corrige par itérations, toujours
-sans Mac et sans quota si le dépôt est public.
-
-### Alternative : Mac + Xcode (si vous en empruntez un un jour)
+Alternative avec un Mac et Xcode :
 
 ```bash
 xcodegen generate
@@ -110,89 +210,88 @@ xcodebuild -project Virtualoc.xcodeproj -scheme Virtualoc \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
-## 5. Moteur réel : intégré (cœur LocSim, licence MIT)
+## Publier une release
 
-Le moteur qui parle réellement à l'appareil est branché. Il réutilise le
-cœur `Device/` du projet **LocSim** (licence MIT — attributions dans
-`THIRD_PARTY/NOTICE.md`) et la bibliothèque **idevice** de jkcoxson,
-téléchargée et vérifiée (SHA-256) par la CI dans `Frameworks/` :
+Les releases GitHub sont produites par le workflow
+`.github/workflows/release.yml`, **déclenché par un tag** `v*` : il compile
+l'IPA comme le workflow classique, puis crée la release GitHub et y joint
+l'IPA (`Virtualoc-vX.Y.Z-unsigned.ipa`), avec les notes de
+`RELEASE_NOTES.md`. L'asset de release est conservé durablement — contrairement
+aux artifacts de build (14 jours).
 
-- `Sources/Core/DeviceLink.swift` — tunnel RemotePairing → RSD → DDI → canal de localisation DVT ; `set(latitude:longitude:)` / `clear()`
-- `Sources/Core/PairingStore.swift` — stockage et import du fichier RPPairing de cet iPad
-- `Sources/Core/DDIStore.swift` — téléchargement/montage de l'image développeur (~20 Mo, premier usage)
-- `Sources/Core/PortResolver.swift` — découverte Bonjour du port de pairing (repli 49152)
-- `Packages/LocSimCore/` — logique pure (ports, DDI, formats de pairing…)
+Pour publier (après avoir poussé le code à jour avec `push-github.ps1`) :
 
-Notre adaptateur `CoreEngineAdapter` (dans `SimulationEngine.swift`) traduit
-ce cœur en nos deux modes :
+```powershell
+.\create-release.ps1            # tag v1.0.0 par défaut
+.\create-release.ps1 -Tag v1.1.0
+```
 
-- **Direct** : connexion (tunnel vers 10.7.0.1 via LocalDevVPN, port mémorisé
-  puis Bonjour), montage DDI si besoin, ouverture du canal, envoi de la position.
-- **Trajet A → B** : envoi d'un point par seconde le long du segment A → B
-  à la vitesse enregistrée, jusqu'à l'arrivée.
-- **Position réelle** : effacement de la simulation et fermeture du canal.
-- **Maintien** : la position courante est renvoyée toutes les 30 secondes,
-  car iOS réinitialise la simulation si le canal reste silencieux.
+Le script vérifie que le code local est bien synchronisé avec GitHub, pose
+le tag et le pousse. Suivez le workflow « Release Virtualoc (IPA) » dans
+l'onglet Actions : à la fin, l'IPA apparaît dans la page Releases.
 
-**Obtenir le fichier de pairing de cet iPad** (une seule fois, sur le PC) :
-avec iLoader, utilisez **Export** (et non « Place », notre app n'y figure pas)
-pour générer le fichier Remote Pairing (`rp_pairing_file.plist`) de cet iPad,
-transférez-le sur l'iPad (partage de fichiers iTunes vers Documents, AirDrop,
-ou via l'app Fichiers), puis touchez **« Importer le fichier d'autorisation »**
-dans la checklist de l'app. Le fichier est propre à cet iPad : ne le
-partagez jamais et ne le versionnez pas.
-
-## 6. Architecture
+## Architecture
 
 ```
 Virtualoc/
-├── .github/workflows/build-ipa.yml  # Compilation sans Mac (GitHub Actions, idevice téléchargé en CI)
-├── project.yml                      # Projet XcodeGen (iOS 17.4+, iPhone + iPad, package LocSimCore)
-├── README.md                        # Ce fichier
-├── THIRD_PARTY/                     # Attributions LocSim (MIT) et idevice
-├── Packages/LocSimCore/             # Package local repris de LocSim (logique pure)
+├── .github/workflows/
+│   ├── build-ipa.yml        # Compilation sans Mac à chaque push sur main (artifact)
+│   └── release.yml          # Release GitHub à chaque tag v* (IPA joint, durable)
+├── project.yml              # Projet XcodeGen (iOS 17.4+, iPhone + iPad, package LocSimCore)
+├── RELEASE_NOTES.md         # Notes de la release en cours
+├── push-github.ps1 / .sh    # Pousser le code vers GitHub (Windows / macOS-Linux)
+├── create-release.ps1 / .sh # Publier une release (tag + workflow dédié)
+├── VERSION.txt              # Historique des archives de développement livrées
+├── THIRD_PARTY/             # Attributions LocSim (MIT) et idevice
+├── Packages/LocSimCore/     # Package local repris de LocSim (logique pure)
 ├── Resources/
 │   └── fr.lproj/InfoPlist.strings   # Textes de permission en français
 └── Sources/
     ├── VirtualocApp.swift           # Point d'entrée
-    ├── Models.swift                 # État global, point de départ automatique, paramètres (vitesse, plafond 1/min)
+    ├── Models.swift                 # État global, départ automatique, paramètres (vitesse, plafond 1/min)
     ├── PlaceStore.swift             # Favoris + récents (JSON local)
-    ├── SimulationEngine.swift       # Interface moteur + moteur simulé + adaptateur réel branché
-    ├── SetupChecker.swift           # Wi-Fi, pairing file, tunnel VPN, autorisation localisation
+    ├── SimulationEngine.swift       # Interface moteur + moteur simulé + adaptateur réel
+    ├── SetupChecker.swift           # Wi-Fi, pairing, tunnel VPN, autorisation localisation
     ├── DesignSystem.swift           # Boutons 56 pt, couleurs d'action, cartes
     ├── Core/                        # Cœur LocSim (MIT) : DeviceLink, PairingStore, DDIStore, PortResolver…
     └── Views/
         ├── ContentView.swift        # Écran unique adaptatif + bandeau de statut
         ├── MapPanelView.swift       # Carte, recherche d'adresse, épingle
-        ├── ControlPanelView.swift   # Checklist (+ import pairing), départ, destination, favoris, mode Direct
+        ├── ControlPanelView.swift   # Checklist (+ import pairing), départ, destination, favoris, Direct
         ├── TravelPanelView.swift    # Départ A → B, vitesse par défaut, démarrage/arrêt du trajet
         └── HelpViews.swift          # Guide d'installation et dépannage en français
 ```
 
-## 7. Installer sur l'iPad 6 (A1893, iPadOS 17.7.11)
+Le moteur réel (`CoreEngineAdapter`) réutilise le cœur de liaison du projet
+**LocSim** (licence MIT) : tunnel RemotePairing → montage de l'image
+développeur (DDI) → canal de localisation DVT, avec maintien de la position
+toutes les 30 secondes. Un moteur simulé (« Mock ») reste disponible dans le
+code pour les aperçus et tests d'interface.
 
-1. Installation unique sur ordinateur : iTunes (site d'Apple) + iLoader,
-   génération du **fichier de pairing propre à cet iPad**, installation de **SideStore**.
-2. Mode développeur : `Réglages > Confidentialité et sécurité > Mode développeur`.
-3. Importer le fichier de pairing dans l'app (checklist intégrée).
-4. Installer **LocalDevVPN** (App Store) et le connecter avant d'ouvrir l'app.
-5. Premier test : simuler un point, vérifier dans **Plans**, puis « Position réelle ».
+## Crédits et licences
 
-Limites imposées par Apple (inchangées par la réécriture) : sideloading
-obligatoire (pas l'App Store), signature gratuite renouvelée tous les 7 jours
-via SideStore, Wi-Fi nécessaire pour établir la connexion, app à garder
-ouverte ou en arrière-plan pendant la simulation.
+- **Virtualoc** — réécriture française et simplifiée, interface et adaptateur
+  moteur. Projet indépendant, sans affiliation avec Apple.
+- **LocSim** (Rockykln) — cœur de liaison à l'appareil repris sous licence
+  MIT : `Sources/Core/`, `Packages/LocSimCore/`, voir
+  `THIRD_PARTY/LocSim-MIT.txt` et `THIRD_PARTY/NOTICE.md`.
+- **idevice** (jkcoxson) — bibliothèque FFI utilisée par le cœur LocSim ;
+  le `IDevice.xcframework` est téléchargé et vérifié (SHA-256) par la CI,
+  il n'est pas versionné dans ce dépôt.
+- Concept et inspiration : **RouteLocation** et la famille **StikDebug**
+  (aucun code repris de ces projets AGPL — seul le concept d'usage a guidé
+  la réécriture).
+- **LocalDevVPN** et **SideStore** sont des applications tierces distinctes,
+  nécessaires à l'installation et au tunnel local.
 
-## 8. Feuille de route
+## État du projet
 
 - [x] Concept simplifié : enchaînement de points, Direct plafonné 1/min, Trajet A → B à vitesse par défaut
 - [x] Interface française complète, écran unique pensé pour iPad
 - [x] Checklist d'installation guidée en français
-- [x] Compilation sans Mac : workflow GitHub Actions + guide Windows (§4)
-- [x] Moteur simulé pour tester l'interface (simulateur + iPad)
-- [x] Moteur réel branché : cœur LocSim (MIT) + idevice téléchargé en CI (§5)
-- [ ] Premier IPA via GitHub Actions, test sur l'iPad 6 (test Plans)
-- [ ] Import du fichier de pairing de cet iPad via la checklist de l'app
+- [x] Moteur réel branché : cœur LocSim (MIT) + idevice téléchargé en CI
+- [x] Compilation sans Mac via GitHub Actions (IPA non signé en artifact)
+- [x] Première release GitHub (tag `v1.0.0`, IPA joint durablement)
+- [ ] Test sur iPad 6 (A1893, iPadOS 17.7.11) : simulation vérifiée dans Plans
 - [ ] Validation du refresh automatique SideStore (J0 / J+2 / J+5)
-- [x] Nom de l'app : **Virtualoc**
 - [ ] Icône de l'app

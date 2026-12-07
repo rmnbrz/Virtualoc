@@ -1,0 +1,102 @@
+name: Release Virtualoc (IPA)
+
+# Release GitHub déclenchée par un tag de version (ex. v1.0.0) :
+#   git tag v1.0.0 && git push origin v1.0.0
+# (ou le script fourni : .\create-release.ps1 sous Windows)
+#
+# Le workflow compile l'IPA comme build-ipa.yml, puis crée la release
+# GitHub et y joint l'IPA (Virtualoc-vX.Y.Z-unsigned.ipa). Contrairement
+# aux artifacts de build (conservés 14 jours), l'asset de release est
+# durable. Les notes de release viennent de RELEASE_NOTES.md à la racine
+# du dépôt (à mettre à jour avant de taguer une nouvelle version).
+#
+# Astuce budget : dépôt PUBLIC = minutes Actions illimitées (runners
+# standard). Aucun secret dans ce projet (le pairing ne se versionne jamais).
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Compiler et publier la release
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Récupérer le projet (au tag)
+        uses: actions/checkout@v5
+
+      - name: Choisir Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Télécharger IDevice.xcframework (idevice v0.1.68)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IDEVICE_VERSION: v0.1.68
+          IDEVICE_SHA256: c9eccdd1942de756d746a2569d93302774ab0eff1cff314ec8118f768b3d8dc7
+        run: |
+          for try in 1 2 3 4 5; do
+            gh release download "$IDEVICE_VERSION" -R jkcoxson/idevice --clobber \
+              -p "idevice-xcframework-$IDEVICE_VERSION.zip" -O idevice.zip && break
+            [ "$try" -lt 5 ] || exit 1
+            sleep 10
+          done
+          echo "$IDEVICE_SHA256  idevice.zip" | shasum -a 256 -c -
+          unzip -q idevice.zip -d idevice
+          mkdir -p Frameworks
+          mv idevice/swift/IDevice.xcframework Frameworks/
+
+      - name: Installer XcodeGen
+        run: brew install xcodegen
+
+      - name: Générer le projet Xcode
+        run: xcodegen generate
+
+      - name: Résoudre le package local LocSimCore
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project Virtualoc.xcodeproj \
+            -scheme Virtualoc
+
+      - name: Compiler (sans signature)
+        run: |
+          xcodebuild clean archive \
+            -project Virtualoc.xcodeproj \
+            -scheme Virtualoc \
+            -configuration Release \
+            -archivePath "$RUNNER_TEMP/Virtualoc.xcarchive" \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_IDENTITY='' \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Fabriquer l'IPA versionnée
+        run: |
+          mkdir -p Payload
+          cp -R "$RUNNER_TEMP/Virtualoc.xcarchive/Products/Applications/Virtualoc.app" Payload/
+          zip -r "Virtualoc-${GITHUB_REF_NAME}-unsigned.ipa" Payload
+
+      - name: Créer la release GitHub et joindre l'IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="$GITHUB_REF_NAME"
+          ASSET="Virtualoc-${TAG}-unsigned.ipa"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Release déjà créée (re-run) : on remplace simplement l'IPA.
+            gh release upload "$TAG" "$ASSET" --clobber
+          else
+            gh release create "$TAG" \
+              --title "Virtualoc $TAG" \
+              --notes-file RELEASE_NOTES.md \
+              "$ASSET"
+          fi

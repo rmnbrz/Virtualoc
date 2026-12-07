@@ -4,6 +4,18 @@ Convention : chaque archive livrée s'appelle Virtualoc-vMAJOR.MINOR.zip
 et n'est jamais écrasée. Incrémenter MINOR pour un correctif ou un ajout,
 MAJOR pour une évolution importante du projet.
 
+v1.8 — déc. 2026
+  - README.md réécrit en version publique explicative : présentation,
+    fonctionnement, fonctionnalités, installation utilisateur (SideStore,
+    pairing, LocalDevVPN), utilisation quotidienne, limites, dépannage,
+    compilation sans Mac, crédits. Badges GitHub (build, release, iOS).
+  - Première release : nouveau workflow .github/workflows/release.yml
+    déclenché par tag v* — il compile l'IPA et crée la Release GitHub
+    avec l'IPA joint durablement (Virtualoc-vX.Y.Z-unsigned.ipa),
+    notes depuis RELEASE_NOTES.md (nouveau fichier, rédigé pour v1.0.0).
+  - Scripts create-release.ps1/.sh : vérifient la synchro avec GitHub,
+    posent et poussent le tag v1.0.0 (paramétrable).
+
 v1.7 — déc. 2026
   - CI : actions/checkout et actions/upload-artifact passent de v4 à v5
     (exécution native Node 24). Le warning "Node.js 20 deprecated" des
