@@ -95,8 +95,19 @@ jobs:
             # Release déjà créée (re-run) : on remplace simplement l'IPA.
             gh release upload "$TAG" "$ASSET" --clobber
           else
-            gh release create "$TAG" \
+            # IMPORTANT (correctif v1.9) : l'asset doit suivre IMMÉDIATEMENT
+            # le tag, avant les options. Placé après --notes-file, il était
+            # ignoré silencieusement par gh (release créée sans IPA, job vert).
+            gh release create "$TAG" "$ASSET" \
               --title "Virtualoc $TAG" \
-              --notes-file RELEASE_NOTES.md \
-              "$ASSET"
+              --notes-file RELEASE_NOTES.md
           fi
+          # Vérification finale : l'IPA doit figurer dans les assets publiés,
+          # sinon le job échoue bruyamment plutôt que de passer en vert à tort.
+          echo "Assets publiés sur la release $TAG :"
+          PUBLISHED=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          echo "$PUBLISHED"
+          echo "$PUBLISHED" | grep -qx "$ASSET" || {
+            echo "[X] L'asset $ASSET est absent de la release : échec explicite."
+            exit 1
+          }

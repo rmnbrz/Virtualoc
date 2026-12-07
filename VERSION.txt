@@ -4,6 +4,15 @@ Convention : chaque archive livrée s'appelle Virtualoc-vMAJOR.MINOR.zip
 et n'est jamais écrasée. Incrémenter MINOR pour un correctif ou un ajout,
 MAJOR pour une évolution importante du projet.
 
+v1.9 — déc. 2026
+  - Release v1.0.0 sans IPA : dans release.yml, l'asset était passé à
+    `gh release create` APRÈS les options (--notes-file) ; gh l'ignorait
+    silencieusement (release créée, job vert, aucun asset). Correctif :
+    asset juste après le tag + vérification finale qui fait échouer le
+    job si l'IPA n'est pas dans les assets publiés.
+    Pour la v1.0.0 déjà publiée : rattrapage manuel en joignant l'IPA
+    de l'artifact Actions via "Edit release" (voir README § Release).
+
 v1.8 — déc. 2026
   - README.md réécrit en version publique explicative : présentation,
     fonctionnement, fonctionnalités, installation utilisateur (SideStore,
