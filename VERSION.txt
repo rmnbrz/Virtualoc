@@ -4,6 +4,18 @@ Convention : chaque archive livrée s'appelle Virtualoc-vMAJOR.MINOR.zip
 et n'est jamais écrasée. Incrémenter MINOR pour un correctif ou un ajout,
 MAJOR pour une évolution importante du projet.
 
+v1.5 — déc. 2026
+  - Corrections de compilation Swift (première passe Actions au-delà de
+    XcodeGen : LocSimCore compile, l'app non) :
+    * MapPanelView : le motif référençait un cas inexistant ".route" au
+      lieu de ".travelling" (3 valeurs associées, position courante).
+    * SetupChecker : hérite désormais de NSObject (requis par
+      CLLocationManagerDelegate) + super.init() ; détection Wi-Fi via
+      "$0.type == .wifi" au lieu de contains(.wifi) sur des NWInterface.
+    * Models : extension CLLocationCoordinate2D.distance(to:) via
+      CLLocation (la méthode n'existe pas sur la coordonnée) — corrige
+      SimulationEngine et TravelPanelView en une fois.
+
 v1.4 — déc. 2026
   - push-github.ps1/.sh corrigés : après un redézipage propre, le .git
     local recréé n'a plus aucun lien avec l'historique GitHub et le push

@@ -19,7 +19,7 @@ struct SetupItem: Identifiable {
 /// Vérifie en continu les prérequis : Wi-Fi, tunnel local, fichier
 /// d'autorisation (pairing), autorisation de localisation.
 @MainActor
-final class SetupChecker: ObservableObject, CLLocationManagerDelegate {
+final class SetupChecker: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var isOnWiFi: Bool = false
     @Published private(set) var hasPairingFile: Bool = false
     @Published private(set) var vpnLikelyConnected: Bool = false
@@ -29,7 +29,8 @@ final class SetupChecker: ObservableObject, CLLocationManagerDelegate {
     private let pathMonitor = NWPathMonitor()
     private let locationManager = CLLocationManager()
 
-    init() {
+    override init() {
+        super.init()
         locationManager.delegate = self
         locationManager.desiredAccuracy = kCLLocationAccuracyBest
         locationAuthorization = locationManager.authorizationStatus
@@ -37,7 +38,7 @@ final class SetupChecker: ObservableObject, CLLocationManagerDelegate {
         pathMonitor.pathUpdateHandler = { [weak self] path in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                self.isOnWiFi = path.availableInterfaces.contains(.wifi)
+                self.isOnWiFi = path.availableInterfaces.contains { $0.type == .wifi }
                 self.refreshPairingFile()
                 self.refreshVPNHint()
             }

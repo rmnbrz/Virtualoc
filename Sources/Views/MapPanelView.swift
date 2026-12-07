@@ -76,7 +76,10 @@ struct MapPanelView: View {
 
     private var simulatedCoordinate: CLLocationCoordinate2D? {
         switch engine.state {
-        case .activePoint(_, let lat, let lon, _), .route(_, let lat, let lon, _):
+        case .activePoint(_, let lat, let lon, _):
+            return CLLocationCoordinate2D(latitude: lat, longitude: lon)
+        case .travelling(_, let lat, let lon):
+            // En trajet, latitude/longitude = position courante interpolée.
             return CLLocationCoordinate2D(latitude: lat, longitude: lon)
         case .idle:
             return nil
