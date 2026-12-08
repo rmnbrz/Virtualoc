@@ -20,6 +20,10 @@ struct ContentView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showHelp = false
     @State private var showStopConfirmation = false
+    // v1.14 : écran de chargement au démarrage + demande d'autorisation
+    // localisation au lancement (une seule fois par lancement).
+    @State private var showSplash = true
+    @State private var didRequestLaunchAuthorization = false
 
     var body: some View {
         Group {
@@ -59,6 +63,52 @@ struct ContentView: View {
             Button("Arrêter ici", role: .destructive) { engine.stopTravelKeepingPosition() }
         } message: {
             Text("Le trajet s'arrêtera à la position actuelle, qui deviendra votre nouveau point de départ. Pour revenir à la position réelle, utilisez le bouton prévu à cet effet.")
+        }
+        // v1.14 : demande d'autorisation localisation AU LANCEMENT
+        // (jamais pendant un trajet — voir BackgroundKeeper).
+        .onAppear {
+            if !didRequestLaunchAuthorization {
+                didRequestLaunchAuthorization = true
+                BackgroundKeeper.shared.requestAuthorizationIfNeeded()
+            }
+        }
+        // v1.14 : écran de chargement au démarrage (~1,2 s), le temps
+        // que la carte et la checklist se préparent — évite l'impression
+        // d'un écran figé au lancement.
+        .task {
+            try? await Task.sleep(for: .milliseconds(1200))
+            withAnimation(.easeOut(duration: 0.35)) { showSplash = false }
+        }
+        .overlay {
+            if showSplash {
+                splashView
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    // MARK: - Écran de chargement (v1.14)
+
+    private var splashView: some View {
+        ZStack {
+            LinearGradient(colors: [Color.indigo, Color.blue], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+            VStack(spacing: 18) {
+                Image(systemName: "location.circle.fill")
+                    .font(.system(size: 76))
+                    .foregroundStyle(.white)
+                Text("Virtualoc")
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(.white)
+                ProgressView()
+                    .tint(.white)
+                    .scaleEffect(1.4)
+                Text("Préparation de la carte et de la connexion à l'iPad…")
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.85))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 36)
+            }
         }
     }
 

@@ -4,6 +4,25 @@ Convention : chaque archive livrée s'appelle Virtualoc-vMAJOR.MINOR.zip
 et n'est jamais écrasée. Incrémenter MINOR pour un correctif ou un ajout,
 MAJOR pour une évolution importante du projet.
 
+v1.14 — déc. 2026
+  - CRASH persistant précisé sur l'iPad : le crash survenait APRÈS la
+    réponse au prompt « Toujours autoriser » pendant un trajet (v1.13) :
+    le callback d'autorisation activait allowsBackgroundLocationUpdates
+    juste après le tap de l'utilisateur. Correctif en profondeur :
+    * l'autorisation de localisation est demandée AU LANCEMENT de l'app
+      (requestAuthorizationIfNeeded, appelée depuis ContentView) —
+      jamais depuis le bouton Trajet ;
+    * le callback locationManagerDidChangeAuthorization ne fait plus
+      qu'actualiser le bandeau (aucune activation) ;
+    * startLocationUpdates n'active l'arrière-plan que si « Toujours »
+      est déjà accordée à cet instant ; sinon le trajet démarre en
+      audio seul (+ GPS premier plan si autorisé), sans aucun prompt.
+  - Écran de chargement au lancement (~1,2 s : logo, spinner, texte
+    « Préparation de la carte et de la connexion à l'iPad… ») pour ne
+    plus donner l'impression d'un écran figé au démarrage.
+  - Info.plist : ajout de NSLocationAlwaysUsageDescription (même texte
+    que AlwaysAndWhenInUse) pour la résolution du prompt « Toujours ».
+
 v1.13 — déc. 2026
   - CRASH au lancement d'un trajet (constaté sur l'iPad avec la v1.12) :
     BackgroundKeeper activait allowsBackgroundLocationUpdates (et

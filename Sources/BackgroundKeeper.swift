@@ -18,9 +18,12 @@ import Foundation
 /// 2. **Localisation en arrière-plan** : mises à jour `CLLocationManager`
 ///    avec `allowsBackgroundLocationUpdates` — le mécanisme fiable
 ///    qu'iOS réserve aux apps de navigation. Nécessite l'autorisation
-///    « Toujours » : elle est demandée au premier démarrage du maintien
-///    (séquence WhenInUse → Always gérée par iOS). Précision réduite
-///    (3 km) : seules les mises à jour comptent, pas les valeurs.
+///    « Toujours », demandée AU LANCEMENT de l'app
+///    (`requestAuthorizationIfNeeded`, v1.14) — jamais pendant un
+///    trajet : la demande couplée à l'activation au moment du trajet
+///    provoquait un crash juste après la réponse au prompt système
+///    (v1.12/v1.13). Précision réduite (3 km) : seules les mises à
+///    jour comptent, pas les valeurs.
 ///
 /// `detailText` est affiché dans le bandeau de statut de l'app pour que
 /// l'utilisateur voie quel maintien est réellement actif.
@@ -69,6 +72,25 @@ final class BackgroundKeeper: NSObject, ObservableObject, CLLocationManagerDeleg
             self.interruptionObserver = nil
         }
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        updateStatus()
+    }
+
+    /// Demande l'autorisation de localisation — appelée AU LANCEMENT
+    /// uniquement (v1.14), jamais depuis un bouton de trajet.
+    /// - Pas encore déterminé : on demande « Toujours » ; iOS présente
+    ///   alors d'abord le prompt « Pendant l'utilisation » (limitation
+    ///   système : pas de prompt « Toujours » direct en premier).
+    /// - Déjà « Pendant l'utilisation » : montée en « Toujours » —
+    ///   le prompt « Toujours autoriser » apparaît au lancement,
+    ///   avant tout trajet.
+    /// - Déjà « Toujours » (ou refusée) : rien à faire.
+    func requestAuthorizationIfNeeded() {
+        switch locationManager.authorizationStatus {
+        case .notDetermined, .authorizedWhenInUse:
+            locationManager.requestAlwaysAuthorization()
+        default:
+            break
+        }
         updateStatus()
     }
 
@@ -132,29 +154,31 @@ final class BackgroundKeeper: NSObject, ObservableObject, CLLocationManagerDeleg
         // (la position simulée part par le tunnel, pas par CoreLocation).
         locationManager.desiredAccuracy = kCLLocationAccuracyThreeKilometers
         locationManager.distanceFilter = 500
-        // CRASH CORRIGÉ (v1.13) : activer allowsBackgroundLocationUpdates
-        // AVANT l'octroi de l'autorisation « Toujours » peut lever une
-        // exception fatale côté iOS au démarrage du trajet. On n'active
-        // l'arrière-plan que si l'autorisation est déjà « Toujours » ;
-        // sinon, on la demande et le délégué l'activera dès l'octroi.
-        // (showsBackgroundLocationIndicator retiré : suspect du crash,
-        // et purement cosmétique.)
+        // v1.14 — ANTI-CRASH (le crash survenait APRÈS la réponse au
+        // prompt « Toujours », pendant le trajet) :
+        // - on ne demande JAMAIS d'autorisation depuis le trajet :
+        //   la demande se fait au lancement (requestAuthorizationIfNeeded) ;
+        // - on n'active allowsBackgroundLocationUpdates QUE si
+        //   « Toujours » est déjà accordée à cet instant (statut stable),
+        //   jamais dans le callback d'autorisation.
+        // Sans « Toujours », le trajet démarre quand même (audio seul,
+        // + GPS au premier plan si « Pendant l'utilisation ») ; l'arrière-
+        // plan localisation s'activera au trajet suivant, une fois
+        // l'autorisation accordée au lancement.
         switch locationManager.authorizationStatus {
-        case .notDetermined:
-            locationManager.allowsBackgroundLocationUpdates = false
-            locationManager.requestWhenInUseAuthorization()
-        case .authorizedWhenInUse:
-            locationManager.allowsBackgroundLocationUpdates = false
-            // Demande la montée en « Toujours », indispensable pour que
-            // les mises à jour continuent en arrière-plan.
-            locationManager.requestAlwaysAuthorization()
         case .authorizedAlways:
             locationManager.allowsBackgroundLocationUpdates = true
+            locationManager.startUpdatingLocation()
+            locationStarted = true
+        case .authorizedWhenInUse:
+            locationManager.allowsBackgroundLocationUpdates = false
+            locationManager.startUpdatingLocation()
+            locationStarted = true
         default:
             locationManager.allowsBackgroundLocationUpdates = false
+            locationStarted = false
         }
-        locationManager.startUpdatingLocation()
-        locationStarted = true
+        updateStatus()
     }
 
     // MARK: - CLLocationManagerDelegate
@@ -168,17 +192,13 @@ final class BackgroundKeeper: NSObject, ObservableObject, CLLocationManagerDeleg
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        // L'utilisateur vient peut-être d'accorder « Toujours » : c'est
-        // seulement maintenant qu'on peut activer l'arrière-plan
-        // localisation en sécurité (voir startLocationUpdates, v1.13).
-        let always = manager.authorizationStatus == .authorizedAlways
+        // v1.14 : rafraîchir le bandeau seulement. SURTOUT PAS
+        // d'activation de l'arrière-plan ici : c'est dans ce callback,
+        // juste après la réponse au prompt système, que le crash
+        // v1.13 survenait. L'activation n'a lieu qu'au prochain
+        // démarrage de trajet (startLocationUpdates), statut stable.
         Task { @MainActor [weak self] in
-            guard let self else { return }
-            if always, self.locationStarted {
-                self.locationManager.allowsBackgroundLocationUpdates = true
-                self.locationManager.startUpdatingLocation()
-            }
-            self.updateStatus()
+            self?.updateStatus()
         }
     }
 
@@ -186,8 +206,10 @@ final class BackgroundKeeper: NSObject, ObservableObject, CLLocationManagerDeleg
 
     private func updateStatus() {
         let always = locationManager.authorizationStatus == .authorizedAlways
-        if audioStarted, always {
+        if audioStarted, locationStarted, always {
             detailText = "Arrière-plan : actif (audio + localisation)"
+        } else if audioStarted, !always {
+            detailText = "Arrière-plan : actif (audio) — « Toujours » demandé au lancement"
         } else if audioStarted {
             detailText = "Arrière-plan : actif (audio)"
         } else if locationStarted, always {

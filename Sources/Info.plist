@@ -22,6 +22,8 @@
 	<string>Virtualoc utilise votre position réelle uniquement pour centrer la carte et afficher la position simulée choisie.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Virtualoc maintient la position simulée en arrière-plan pendant que vous utilisez d'autres apps.</string>
+	<key>NSLocationAlwaysUsageDescription</key>
+	<string>Virtualoc maintient la position simulée en arrière-plan pendant que vous utilisez d'autres apps.</string>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
