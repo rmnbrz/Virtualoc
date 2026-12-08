@@ -4,6 +4,20 @@ Convention : chaque archive livrée s'appelle Virtualoc-vMAJOR.MINOR.zip
 et n'est jamais écrasée. Incrémenter MINOR pour un correctif ou un ajout,
 MAJOR pour une évolution importante du projet.
 
+v1.15 — déc. 2026
+  - CRASH à chaque déplacement (Direct comme Trajet) avec les v1.12,
+    v1.13 et v1.14 : le point commun est le mécanisme de localisation
+    d'arrière-plan (CLLocationManager) introduit en v1.12, démarré à
+    chaque déplacement. L'audio seul (v1.11) n'avait jamais crashé.
+    Correctif : SUPPRESSION complète du mécanisme localisation du
+    maintien — retour à l'audio silencieux seul (fichier silent.wav
+    réel + repli mémoire), plus aucune demande d'autorisation de
+    localisation (ni au lancement, ni pendant un trajet). Le bandeau
+    indique « actif (audio silencieux) » ou « inactif ».
+  - Écran de lancement : fond indigo (couleur LaunchBackground)
+    assorti au splash — supprime le flash sombre systématique avant
+    l'écran de chargement.
+
 v1.14 — déc. 2026
   - CRASH persistant précisé sur l'iPad : le crash survenait APRÈS la
     réponse au prompt « Toujours autoriser » pendant un trajet (v1.13) :

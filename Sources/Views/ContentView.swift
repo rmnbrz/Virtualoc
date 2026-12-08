@@ -13,17 +13,15 @@ struct ContentView: View {
     @StateObject private var setup = SetupChecker()
     // Moteur simulé par défaut : passer à CoreEngineAdapter() une fois le cœur branché (README §4).
     @StateObject private var engine = CoreEngineAdapter()
-    // Maintien en arrière-plan (audio silencieux + localisation) :
+    // Maintien en arrière-plan (audio silencieux) :
     // observé pour afficher son état dans le bandeau de statut.
     @ObservedObject private var keeper = BackgroundKeeper.shared
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showHelp = false
     @State private var showStopConfirmation = false
-    // v1.14 : écran de chargement au démarrage + demande d'autorisation
-    // localisation au lancement (une seule fois par lancement).
+    // v1.14 : écran de chargement au démarrage.
     @State private var showSplash = true
-    @State private var didRequestLaunchAuthorization = false
 
     var body: some View {
         Group {
@@ -63,14 +61,6 @@ struct ContentView: View {
             Button("Arrêter ici", role: .destructive) { engine.stopTravelKeepingPosition() }
         } message: {
             Text("Le trajet s'arrêtera à la position actuelle, qui deviendra votre nouveau point de départ. Pour revenir à la position réelle, utilisez le bouton prévu à cet effet.")
-        }
-        // v1.14 : demande d'autorisation localisation AU LANCEMENT
-        // (jamais pendant un trajet — voir BackgroundKeeper).
-        .onAppear {
-            if !didRequestLaunchAuthorization {
-                didRequestLaunchAuthorization = true
-                BackgroundKeeper.shared.requestAuthorizationIfNeeded()
-            }
         }
         // v1.14 : écran de chargement au démarrage (~1,2 s), le temps
         // que la carte et la checklist se préparent — évite l'impression
@@ -123,7 +113,7 @@ struct ContentView: View {
                 Text(engine.state.statusText)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
-                // État du maintien en arrière-plan (audio/localisation) :
+                // État du maintien en arrière-plan (audio silencieux) :
                 // indispensable pour que le trajet continue app cible ouverte.
                 Text(keeper.detailText)
                     .font(.caption2)

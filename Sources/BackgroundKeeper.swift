@@ -1,5 +1,4 @@
 import AVFoundation
-import CoreLocation
 import Foundation
 
 /// Maintien de l'app en vie en arrière-plan pendant une simulation.
@@ -9,26 +8,23 @@ import Foundation
 /// l'écran) : la boucle de trajet et le heartbeat se figent et la
 /// position simulée ne bouge plus, bien que l'état reste « en trajet ».
 ///
-/// Double mécanisme (v1.12), démarré par le moteur réel dès qu'une
-/// position est posée, arrêté au retour à la position réelle :
-/// 1. **Audio silencieux en boucle** (famille StikDebug) : lecture d'un
-///    WAV quasi nul (`Resources/silent.wav`, volume 0 — inaudible) via
-///    une session `.playback`. Repli sur des données WAV générées en
-///    mémoire si le fichier bundle est introuvable.
-/// 2. **Localisation en arrière-plan** : mises à jour `CLLocationManager`
-///    avec `allowsBackgroundLocationUpdates` — le mécanisme fiable
-///    qu'iOS réserve aux apps de navigation. Nécessite l'autorisation
-///    « Toujours », demandée AU LANCEMENT de l'app
-///    (`requestAuthorizationIfNeeded`, v1.14) — jamais pendant un
-///    trajet : la demande couplée à l'activation au moment du trajet
-///    provoquait un crash juste après la réponse au prompt système
-///    (v1.12/v1.13). Précision réduite (3 km) : seules les mises à
-///    jour comptent, pas les valeurs.
+/// Mécanisme (v1.15) : **audio silencieux en boucle** (famille
+/// StikDebug) — lecture d'un WAV quasi nul (`Resources/silent.wav`,
+/// volume 0 — inaudible) via une session `.playback`. Repli sur des
+/// données WAV générées en mémoire si le fichier bundle est introuvable.
+///
+/// Historique : la v1.12 avait ajouté des mises à jour de localisation
+/// en arrière-plan (`CLLocationManager`) en plus de l'audio. Ce
+/// mécanisme a provoqué un crash à chaque déplacement (Direct comme
+/// Trajet) sur l'iPad de test, dans ses versions v1.12, v1.13 et
+/// v1.14 — malgré deux correctifs successifs. Il a donc été RETIRÉ
+/// en v1.15 : seul l'audio (qui n'a jamais crashé, v1.11) subsiste,
+/// et l'app ne demande plus aucune autorisation de localisation.
 ///
 /// `detailText` est affiché dans le bandeau de statut de l'app pour que
-/// l'utilisateur voie quel maintien est réellement actif.
+/// l'utilisateur voie si le maintien est réellement actif.
 @MainActor
-final class BackgroundKeeper: NSObject, ObservableObject, CLLocationManagerDelegate {
+final class BackgroundKeeper: NSObject, ObservableObject {
     static let shared = BackgroundKeeper()
 
     @Published private(set) var isRunning = false
@@ -37,8 +33,6 @@ final class BackgroundKeeper: NSObject, ObservableObject, CLLocationManagerDeleg
     private var player: AVAudioPlayer?
     private var interruptionObserver: NSObjectProtocol?
     private var audioStarted = false
-    private var locationStarted = false
-    private let locationManager = CLLocationManager()
 
     override init() {
         super.init()
@@ -46,24 +40,16 @@ final class BackgroundKeeper: NSObject, ObservableObject, CLLocationManagerDeleg
 
     // MARK: - Démarrage / arrêt
 
-    /// Démarre les deux mécanismes de maintien (idempotent).
+    /// Démarre le maintien audio (idempotent).
     func start() {
         if !audioStarted {
             audioStarted = startSilentAudio()
         }
-        if !locationStarted {
-            startLocationUpdates()
-        }
         updateStatus()
     }
 
-    /// Arrête les deux mécanismes (idempotent).
+    /// Arrête le maintien audio (idempotent).
     func stop() {
-        if locationStarted {
-            locationManager.stopUpdatingLocation()
-            locationManager.allowsBackgroundLocationUpdates = false
-            locationStarted = false
-        }
         player?.stop()
         player = nil
         audioStarted = false
@@ -72,25 +58,6 @@ final class BackgroundKeeper: NSObject, ObservableObject, CLLocationManagerDeleg
             self.interruptionObserver = nil
         }
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        updateStatus()
-    }
-
-    /// Demande l'autorisation de localisation — appelée AU LANCEMENT
-    /// uniquement (v1.14), jamais depuis un bouton de trajet.
-    /// - Pas encore déterminé : on demande « Toujours » ; iOS présente
-    ///   alors d'abord le prompt « Pendant l'utilisation » (limitation
-    ///   système : pas de prompt « Toujours » direct en premier).
-    /// - Déjà « Pendant l'utilisation » : montée en « Toujours » —
-    ///   le prompt « Toujours autoriser » apparaît au lancement,
-    ///   avant tout trajet.
-    /// - Déjà « Toujours » (ou refusée) : rien à faire.
-    func requestAuthorizationIfNeeded() {
-        switch locationManager.authorizationStatus {
-        case .notDetermined, .authorizedWhenInUse:
-            locationManager.requestAlwaysAuthorization()
-        default:
-            break
-        }
         updateStatus()
     }
 
@@ -117,8 +84,9 @@ final class BackgroundKeeper: NSObject, ObservableObject, CLLocationManagerDeleg
             }
             return playing
         } catch {
-            // Sans audio, le maintien localisation (si « Toujours ») peut
-            // encore suffire ; au premier plan tout fonctionne toujours.
+            // Sans audio, pas de maintien en arrière-plan : le bandeau
+            // l'indiquera (« inactif ») et tout fonctionne toujours au
+            // premier plan.
             player = nil
             return false
         }
@@ -145,79 +113,13 @@ final class BackgroundKeeper: NSObject, ObservableObject, CLLocationManagerDeleg
         }
     }
 
-    // MARK: - Localisation en arrière-plan
-
-    private func startLocationUpdates() {
-        locationManager.delegate = self
-        // Précision grossière volontaire : on veut des mises à jour
-        // régulières pour rester éveillé, pas la position réelle
-        // (la position simulée part par le tunnel, pas par CoreLocation).
-        locationManager.desiredAccuracy = kCLLocationAccuracyThreeKilometers
-        locationManager.distanceFilter = 500
-        // v1.14 — ANTI-CRASH (le crash survenait APRÈS la réponse au
-        // prompt « Toujours », pendant le trajet) :
-        // - on ne demande JAMAIS d'autorisation depuis le trajet :
-        //   la demande se fait au lancement (requestAuthorizationIfNeeded) ;
-        // - on n'active allowsBackgroundLocationUpdates QUE si
-        //   « Toujours » est déjà accordée à cet instant (statut stable),
-        //   jamais dans le callback d'autorisation.
-        // Sans « Toujours », le trajet démarre quand même (audio seul,
-        // + GPS au premier plan si « Pendant l'utilisation ») ; l'arrière-
-        // plan localisation s'activera au trajet suivant, une fois
-        // l'autorisation accordée au lancement.
-        switch locationManager.authorizationStatus {
-        case .authorizedAlways:
-            locationManager.allowsBackgroundLocationUpdates = true
-            locationManager.startUpdatingLocation()
-            locationStarted = true
-        case .authorizedWhenInUse:
-            locationManager.allowsBackgroundLocationUpdates = false
-            locationManager.startUpdatingLocation()
-            locationStarted = true
-        default:
-            locationManager.allowsBackgroundLocationUpdates = false
-            locationStarted = false
-        }
-        updateStatus()
-    }
-
-    // MARK: - CLLocationManagerDelegate
-
-    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        // Les valeurs réelles n'intéressent pas le maintien : rien à faire.
-    }
-
-    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        // Échec ponctuel (pas de signal, Wi-Fi seul…) : sans conséquence.
-    }
-
-    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        // v1.14 : rafraîchir le bandeau seulement. SURTOUT PAS
-        // d'activation de l'arrière-plan ici : c'est dans ce callback,
-        // juste après la réponse au prompt système, que le crash
-        // v1.13 survenait. L'activation n'a lieu qu'au prochain
-        // démarrage de trajet (startLocationUpdates), statut stable.
-        Task { @MainActor [weak self] in
-            self?.updateStatus()
-        }
-    }
-
     // MARK: - État publié
 
     private func updateStatus() {
-        let always = locationManager.authorizationStatus == .authorizedAlways
-        if audioStarted, locationStarted, always {
-            detailText = "Arrière-plan : actif (audio + localisation)"
-        } else if audioStarted, !always {
-            detailText = "Arrière-plan : actif (audio) — « Toujours » demandé au lancement"
-        } else if audioStarted {
-            detailText = "Arrière-plan : actif (audio)"
-        } else if locationStarted, always {
-            detailText = "Arrière-plan : actif (localisation)"
-        } else {
-            detailText = "Arrière-plan : inactif"
-        }
-        isRunning = audioStarted || (locationStarted && always)
+        detailText = audioStarted
+            ? "Arrière-plan : actif (audio silencieux)"
+            : "Arrière-plan : inactif"
+        isRunning = audioStarted
     }
 
     // MARK: - Repli : WAV généré en mémoire
