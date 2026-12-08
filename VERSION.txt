@@ -4,6 +4,21 @@ Convention : chaque archive livrée s'appelle Virtualoc-vMAJOR.MINOR.zip
 et n'est jamais écrasée. Incrémenter MINOR pour un correctif ou un ajout,
 MAJOR pour une évolution importante du projet.
 
+v1.10 — déc. 2026
+  - BUG RÉEL TROUVÉ SUR L'IPAD : le bouton « Importer le fichier
+    d'autorisation » était mort. La vue déclarait l'état
+    showPairingImporter et le bouton le passait à true, mais le
+    modificateur .fileImporter(...) n'existait nulle part : rien ne se
+    présentait. Correctif : .fileImporter branché dans ControlPanelView
+    (types .propertyList + .data) et traitement complet du résultat —
+    import via PairingStore.importFile (validation Remote Pairing,
+    rejet lockdown), rafraîchissement de la checklist, messages
+    d'erreur en français selon le type (lockdown / invalide / stockage),
+    annulation silencieuse.
+    Rattrapage sans mise à jour : déposer le fichier dans le dossier
+    Documents de Virtualoc via l'app Fichiers — il est adopté au
+    prochain lancement (PairingStore.adoptNow).
+
 v1.9 — déc. 2026
   - Release v1.0.0 sans IPA : dans release.yml, l'asset était passé à
     `gh release create` APRÈS les options (--notes-file) ; gh l'ignorait

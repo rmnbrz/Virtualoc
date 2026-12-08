@@ -32,6 +32,16 @@ struct ControlPanelView: View {
                 favoriteName = ""
             }
         }
+        // Sélecteur de fichiers pour le pairing : SANS ce modificateur,
+        // le bouton « Importer » bascule showPairingImporter dans le vide
+        // et ne présente rien (correctif v1.10 — bouton mort sur l'iPad).
+        // .data accepte tout fichier au cas où l'extension .plist serait
+        // masquée ; la validation réelle se fait dans PairingStore.
+        .fileImporter(isPresented: $showPairingImporter,
+                      allowedContentTypes: [.propertyList, .data],
+                      allowsMultipleSelection: false) { result in
+            handlePairingImport(result)
+        }
         .alert(errorText ?? "", isPresented: Binding(
             get: { errorText != nil },
             set: { if !$0 { errorText = nil } }
@@ -279,6 +289,43 @@ struct ControlPanelView: View {
             } catch {
                 errorText = error.localizedDescription
             }
+        }
+    }
+
+    // MARK: - Import du fichier d'autorisation (pairing)
+
+    /// Traite le fichier choisi dans le sélecteur : validation par
+    /// `PairingStore` (format Remote Pairing réel, rejet des fichiers
+    /// lockdown), enregistrement sur l'appareil, puis rafraîchissement
+    /// de la checklist. Les erreurs sont traduites en français.
+    private func handlePairingImport(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            do {
+                let changed = try PairingStore.importFile(at: url)
+                setup.refreshPairingFile()
+                errorText = changed
+                    ? "Fichier d'autorisation importé avec succès : l'étape « pairing » de la checklist est maintenant validée."
+                    : "Ce fichier est déjà celui enregistré sur cet iPad : rien à changer."
+            } catch let deviceError as DeviceError {
+                switch deviceError.kind {
+                case .pairingLockdown:
+                    errorText = "Ce fichier est un fichier « lockdown » (celui d'iTunes classique), pas le fichier Remote Pairing attendu. Exportez le fichier Remote Pairing avec iLoader (bouton Export), puis réessayez."
+                case .pairingInvalid:
+                    errorText = "Fichier illisible ou invalide comme fichier d'autorisation. Vérifiez qu'il s'agit bien du fichier Remote Pairing exporté pour cet iPad (rp_pairing_file.plist), puis réessayez."
+                case .storage:
+                    errorText = "Import impossible : pas assez d'espace libre sur l'iPad. Libérez de l'espace, puis réessayez."
+                default:
+                    errorText = "Import impossible : \(deviceError.message)"
+                }
+            } catch {
+                errorText = "Import impossible : \(error.localizedDescription)"
+            }
+        case .failure(let error):
+            // Annulation par l'utilisateur : ne rien afficher.
+            if (error as? CocoaError)?.code == .userCancelled { return }
+            errorText = "Sélection du fichier impossible : \(error.localizedDescription)"
         }
     }
 }
