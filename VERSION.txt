@@ -4,6 +4,16 @@ Convention : chaque archive livrée s'appelle Virtualoc-vMAJOR.MINOR.zip
 et n'est jamais écrasée. Incrémenter MINOR pour un correctif ou un ajout,
 MAJOR pour une évolution importante du projet.
 
+v1.13 — déc. 2026
+  - CRASH au lancement d'un trajet (constaté sur l'iPad avec la v1.12) :
+    BackgroundKeeper activait allowsBackgroundLocationUpdates (et
+    showsBackgroundLocationIndicator) avant l'octroi de l'autorisation
+    « Toujours » — exception fatale iOS au démarrage. Correctif :
+    l'arrière-plan localisation n'est activé que si l'autorisation est
+    déjà « Toujours », ou dès que le délégué signale son octroi ;
+    sinon on demande l'autorisation sans activer l'arrière-plan.
+    showsBackgroundLocationIndicator retiré (suspect, cosmétique).
+
 v1.12 — déc. 2026
   - Icône de l'app : logo fourni intégré en AppIcon complet
     (Resources/Assets.xcassets/AppIcon.appiconset, 15 PNG de 20 px à
