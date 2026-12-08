@@ -179,6 +179,7 @@ d'appareil, pas de l'application :
 | La position ne change pas dans l'app cible | Fermez complètement l'app cible et rouvrez-la ; vérifiez le bandeau de statut de Virtualoc |
 | Erreur au premier lancement | Laissez le montage DDI se terminer (quelques dizaines de secondes), restez sur le Wi-Fi, puis réessayez |
 | La simulation « retombe » sur la vraie position | Virtualoc a été fermée de force, le Wi-Fi a coupé ou le VPN est tombé : reconnectez dans l'ordre VPN → Virtualoc |
+| Le trajet semble figé quand je passe à l'app cible | Depuis la v1.11, une boucle audio silencieuse maintient Virtualoc active en arrière-plan pendant la simulation : ne la fermez pas de force et laissez-la tourner |
 | SideStore signale une signature expirée | Ouvrez SideStore sur le même Wi-Fi que d'habitude et laissez-le rafraîchir les apps |
 
 ## Compiler soi-même (sans Mac)
@@ -199,7 +200,9 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 connecte, crée le dépôt public `Virtualoc` s'il n'existe pas, refuse de
 versionner tout fichier de pairing, puis pousse le code — le build démarre
 automatiquement. 💡 Un dépôt **public** donne des minutes GitHub Actions
-illimitées sur les runners standard.
+illimitées sur les runners standard. Ces scripts de publication sont des
+**outils locaux** : ils restent sur votre PC, sont ignorés par git
+(`.gitignore`) et ne figurent pas dans le dépôt.
 
 Alternative avec un Mac et Xcode :
 
@@ -229,6 +232,7 @@ Pour publier (après avoir poussé le code à jour avec `push-github.ps1`) :
 Le script vérifie que le code local est bien synchronisé avec GitHub, pose
 le tag et le pousse. Suivez le workflow « Release Virtualoc (IPA) » dans
 l'onglet Actions : à la fin, l'IPA apparaît dans la page Releases.
+(`create-release` est, comme `push-github`, un outil local ignoré par git.)
 
 ## Architecture
 
@@ -239,8 +243,7 @@ Virtualoc/
 │   └── release.yml          # Release GitHub à chaque tag v* (IPA joint, durable)
 ├── project.yml              # Projet XcodeGen (iOS 17.4+, iPhone + iPad, package LocSimCore)
 ├── RELEASE_NOTES.md         # Notes de la release en cours
-├── push-github.ps1 / .sh    # Pousser le code vers GitHub (Windows / macOS-Linux)
-├── create-release.ps1 / .sh # Publier une release (tag + workflow dédié)
+├── (push-github / create-release : scripts locaux PC, hors dépôt — voir .gitignore)
 ├── VERSION.txt              # Historique des archives de développement livrées
 ├── THIRD_PARTY/             # Attributions LocSim (MIT) et idevice
 ├── Packages/LocSimCore/     # Package local repris de LocSim (logique pure)

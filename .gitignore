@@ -14,9 +14,19 @@ xcuserdata/
 # Secrets et données d'appareil — ne JAMAIS versionner
 *.plist
 !**/InfoPlist.strings
+!Sources/Info.plist
 rppairing.plist
 rp_pairing_file.plist
 pairingFile.plist
 *.mobiledevicepairing
 favoris.json
 recents.json
+
+# Scripts locaux de publication — outils du PC de l'auteur, utilisés pour
+# pousser le code et créer les releases, mais JAMAIS versionnés dans le
+# dépôt (ni directement, ni via un futur « git add -A »). Les scripts de
+# push les retirent du suivi git s'ils y figuraient encore.
+push-github.ps1
+push-github.sh
+create-release.ps1
+create-release.sh

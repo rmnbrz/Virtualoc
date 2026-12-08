@@ -4,6 +4,24 @@ Convention : chaque archive livrée s'appelle Virtualoc-vMAJOR.MINOR.zip
 et n'est jamais écrasée. Incrémenter MINOR pour un correctif ou un ajout,
 MAJOR pour une évolution importante du projet.
 
+v1.11 — déc. 2026
+  - Point 1 (scripts hors dépôt) : push-github.ps1/.sh et
+    create-release.ps1/.sh sont retirés du suivi git et ajoutés au
+    .gitignore — ils restent sur le PC pour publier, mais ne sont plus
+    versionnés et ne reviendront pas dans le dépôt (les scripts de push
+    les désindexent automatiquement s'ils y figuraient encore).
+    Au passage : exception !Sources/Info.plist dans .gitignore (le
+    motif *.plist l'aurait sinon exclu des futurs clones).
+  - Point 2 (arrière-plan) : l'app ne tenait pas en arrière-plan —
+    les modes audio/location étaient déclarés mais aucun code ne les
+    utilisait, iOS suspendait l'app dès le passage à l'application
+    cible (trajet figé). Nouveau BackgroundKeeper : boucle audio
+    silencieuse (WAV quasi nul généré en mémoire, volume 0, session
+    .playback) démarrée par le moteur réel dès qu'une position est
+    posée (Direct, Trajet, arrêt en route), arrêtée au retour à la
+    position réelle, reprise après interruption système. Le trajet et
+    le heartbeat continuent donc écran verrouillé / app cible ouverte.
+
 v1.10 — déc. 2026
   - BUG RÉEL TROUVÉ SUR L'IPAD : le bouton « Importer le fichier
     d'autorisation » était mort. La vue déclarait l'état

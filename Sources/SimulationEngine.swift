@@ -168,6 +168,9 @@ final class CoreEngineAdapter: ObservableObject, SimulationEngineProtocol {
         try await ensureConnected()
         try await sendSet(name: name, latitude: latitude, longitude: longitude)
         state = .activePoint(name: name, latitude: latitude, longitude: longitude, since: Date())
+        // Maintien en arrière-plan : sans lui, iOS suspend l'app dès que
+        // l'utilisateur passe à l'application cible (correctif v1.11).
+        BackgroundKeeper.shared.start()
         startHeartbeat()
     }
 
@@ -180,6 +183,9 @@ final class CoreEngineAdapter: ObservableObject, SimulationEngineProtocol {
         try await ensureConnected()
         stopTravelTask()
         stopHeartbeat()
+        // Le trajet doit continuer en arrière-plan (app cible ouverte,
+        // écran verrouillé) : boucle silencieuse de maintien (v1.11).
+        BackgroundKeeper.shared.start()
         state = .travelling(destinationName: to.name, latitude: from.latitude, longitude: from.longitude)
         let speed = max(speedKmh, 0.1)
         let length = from.coordinate.distance(to: to.coordinate)
@@ -223,6 +229,8 @@ final class CoreEngineAdapter: ObservableObject, SimulationEngineProtocol {
             currentLatitude = lat
             currentLongitude = lon
             state = .activePoint(name: currentName, latitude: lat, longitude: lon, since: Date())
+            // La position reste simulée : le maintien continue (idempotent).
+            BackgroundKeeper.shared.start()
             startHeartbeat()
         }
     }
@@ -242,6 +250,8 @@ final class CoreEngineAdapter: ObservableObject, SimulationEngineProtocol {
         locationOpen = false
         self.link = nil
         state = .idle
+        // Retour à la position réelle : plus rien à maintenir en arrière-plan.
+        BackgroundKeeper.shared.stop()
     }
 
     // MARK: - Connexion à l'appareil
