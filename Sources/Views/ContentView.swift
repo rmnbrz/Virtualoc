@@ -13,6 +13,9 @@ struct ContentView: View {
     @StateObject private var setup = SetupChecker()
     // Moteur simulé par défaut : passer à CoreEngineAdapter() une fois le cœur branché (README §4).
     @StateObject private var engine = CoreEngineAdapter()
+    // Maintien en arrière-plan (audio silencieux + localisation) :
+    // observé pour afficher son état dans le bandeau de statut.
+    @ObservedObject private var keeper = BackgroundKeeper.shared
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showHelp = false
@@ -66,9 +69,17 @@ struct ContentView: View {
             Circle()
                 .fill(engine.state.isTravelling ? DS.accent : DS.stopRed)
                 .frame(width: 10, height: 10)
-            Text(engine.state.statusText)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(engine.state.statusText)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                // État du maintien en arrière-plan (audio/localisation) :
+                // indispensable pour que le trajet continue app cible ouverte.
+                Text(keeper.detailText)
+                    .font(.caption2)
+                    .foregroundStyle(keeper.isRunning ? DS.simulateGreen : .secondary)
+                    .lineLimit(1)
+            }
             Spacer()
             Button(engine.state.isTravelling ? "Arrêter ici" : "Position réelle") { requestStop() }
                 .font(.subheadline.weight(.bold))

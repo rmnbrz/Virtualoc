@@ -4,6 +4,21 @@ Convention : chaque archive livrée s'appelle Virtualoc-vMAJOR.MINOR.zip
 et n'est jamais écrasée. Incrémenter MINOR pour un correctif ou un ajout,
 MAJOR pour une évolution importante du projet.
 
+v1.12 — déc. 2026
+  - Icône de l'app : logo fourni intégré en AppIcon complet
+    (Resources/Assets.xcassets/AppIcon.appiconset, 15 PNG de 20 px à
+    1024 px iPhone/iPad + Contents.json, ASSETCATALOG_COMPILER_APPICON_NAME).
+  - Arrière-plan renforcé : le maintien v1.11 (audio silencieux seul)
+    ne suffisait pas sur l'appareil (trajet figé dès le changement
+    d'app). BackgroundKeeper v2 = double mécanisme : (1) vrai fichier
+    Resources/silent.wav (WAV PCM généré et vérifié, repli données en
+    mémoire) lu en boucle via AVAudioPlayer ; (2) mises à jour de
+    localisation en arrière-plan (allowsBackgroundLocationUpdates,
+    précision 3 km, demande d'autorisation « Toujours » intégrée).
+    Le bandeau de statut affiche l'état réel du maintien
+    (« Arrière-plan : actif (audio + localisation) » etc.) pour
+    diagnostiquer sur l'appareil.
+
 v1.11 — déc. 2026
   - Point 1 (scripts hors dépôt) : push-github.ps1/.sh et
     create-release.ps1/.sh sont retirés du suivi git et ajoutés au

@@ -179,7 +179,7 @@ d'appareil, pas de l'application :
 | La position ne change pas dans l'app cible | Fermez complètement l'app cible et rouvrez-la ; vérifiez le bandeau de statut de Virtualoc |
 | Erreur au premier lancement | Laissez le montage DDI se terminer (quelques dizaines de secondes), restez sur le Wi-Fi, puis réessayez |
 | La simulation « retombe » sur la vraie position | Virtualoc a été fermée de force, le Wi-Fi a coupé ou le VPN est tombé : reconnectez dans l'ordre VPN → Virtualoc |
-| Le trajet semble figé quand je passe à l'app cible | Depuis la v1.11, une boucle audio silencieuse maintient Virtualoc active en arrière-plan pendant la simulation : ne la fermez pas de force et laissez-la tourner |
+| Le trajet semble figé quand je passe à l'app cible | Le bandeau de statut affiche l'état du maintien arrière-plan (audio silencieux + localisation). Pour le double maintien, autorisez la localisation « Toujours » quand iOS le demande ; ne fermez pas Virtualoc de force pendant un trajet |
 | SideStore signale une signature expirée | Ouvrez SideStore sur le même Wi-Fi que d'habitude et laissez-le rafraîchir les apps |
 
 ## Compiler soi-même (sans Mac)
@@ -297,4 +297,4 @@ code pour les aperçus et tests d'interface.
 - [x] Première release GitHub (tag `v1.0.0`, IPA joint durablement)
 - [ ] Test sur iPad 6 (A1893, iPadOS 17.7.11) : simulation vérifiée dans Plans
 - [ ] Validation du refresh automatique SideStore (J0 / J+2 / J+5)
-- [ ] Icône de l'app
+- [x] Icône de l'app (logo intégré : jeu AppIcon complet iPhone/iPad)

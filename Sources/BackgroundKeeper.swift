@@ -1,67 +1,105 @@
 import AVFoundation
+import CoreLocation
 import Foundation
 
 /// Maintien de l'app en vie en arrière-plan pendant une simulation.
 ///
-/// Problème corrigé (v1.11) : l'Info.plist déclare les modes arrière-plan
-/// `audio` et `location`, mais sans lecture audio effective, iOS suspend
-/// l'app dès qu'elle passe en arrière-plan (l'utilisateur ouvre alors
-/// l'application cible) : la boucle de trajet et le heartbeat de maintien
-/// se figent, et la position simulée finit par retomber.
+/// Problème : sans maintien, iOS suspend l'app dès qu'elle passe en
+/// arrière-plan (l'utilisateur ouvre l'application cible, ou verrouille
+/// l'écran) : la boucle de trajet et le heartbeat se figent et la
+/// position simulée ne bouge plus, bien que l'état reste « en trajet ».
 ///
-/// Solution, classique dans la famille StikDebug : jouer en boucle un
-/// son quasi nul (amplitude 1/32768, volume du lecteur à 0 — inaudible)
-/// via une session AVAudioSession `.playback`. L'app reste ainsi active
-/// en arrière-plan tant que la simulation est en cours, et l'indicateur
-/// audio d'iOS signale d'ailleurs sa présence.
+/// Double mécanisme (v1.12), démarré par le moteur réel dès qu'une
+/// position est posée, arrêté au retour à la position réelle :
+/// 1. **Audio silencieux en boucle** (famille StikDebug) : lecture d'un
+///    WAV quasi nul (`Resources/silent.wav`, volume 0 — inaudible) via
+///    une session `.playback`. Repli sur des données WAV générées en
+///    mémoire si le fichier bundle est introuvable.
+/// 2. **Localisation en arrière-plan** : mises à jour `CLLocationManager`
+///    avec `allowsBackgroundLocationUpdates` — le mécanisme fiable
+///    qu'iOS réserve aux apps de navigation. Nécessite l'autorisation
+///    « Toujours » : elle est demandée au premier démarrage du maintien
+///    (séquence WhenInUse → Always gérée par iOS). Précision réduite
+///    (3 km) : seules les mises à jour comptent, pas les valeurs.
 ///
-/// Le lecteur n'est démarré que lorsque le moteur réel a connecté et
-/// posé une position (`CoreEngineAdapter`), et arrêté au retour à la
-/// position réelle. Échec éventuel (session audio indisponible) : on
-/// continue sans maintien, au premier plan l'app fonctionne toujours.
+/// `detailText` est affiché dans le bandeau de statut de l'app pour que
+/// l'utilisateur voie quel maintien est réellement actif.
 @MainActor
-final class BackgroundKeeper {
+final class BackgroundKeeper: NSObject, ObservableObject, CLLocationManagerDelegate {
     static let shared = BackgroundKeeper()
+
+    @Published private(set) var isRunning = false
+    @Published private(set) var detailText = "Arrière-plan : inactif"
 
     private var player: AVAudioPlayer?
     private var interruptionObserver: NSObjectProtocol?
-    private(set) var isRunning = false
+    private var audioStarted = false
+    private var locationStarted = false
+    private let locationManager = CLLocationManager()
 
-    private init() {}
-
-    /// Démarre la boucle silencieuse (idempotent).
-    func start() {
-        guard !isRunning else { return }
-        let session = AVAudioSession.sharedInstance()
-        do {
-            try session.setCategory(.playback, mode: .default, options: [])
-            try session.setActive(true)
-            let audioPlayer = try AVAudioPlayer(data: Self.silentWAVData())
-            audioPlayer.numberOfLoops = -1 // boucle infinie
-            audioPlayer.volume = 0 // sortie muette : seul le maintien compte
-            audioPlayer.prepareToPlay()
-            player = audioPlayer
-            isRunning = audioPlayer.play()
-            observeInterruptions(session: session)
-        } catch {
-            // Sans audio, pas de maintien arrière-plan : la simulation
-            // reste fonctionnelle au premier plan.
-            player = nil
-            isRunning = false
-        }
+    override init() {
+        super.init()
     }
 
-    /// Arrête la boucle et libère la session audio (idempotent).
+    // MARK: - Démarrage / arrêt
+
+    /// Démarre les deux mécanismes de maintien (idempotent).
+    func start() {
+        if !audioStarted {
+            audioStarted = startSilentAudio()
+        }
+        if !locationStarted {
+            startLocationUpdates()
+        }
+        updateStatus()
+    }
+
+    /// Arrête les deux mécanismes (idempotent).
     func stop() {
-        guard isRunning || player != nil else { return }
+        if locationStarted {
+            locationManager.stopUpdatingLocation()
+            locationManager.allowsBackgroundLocationUpdates = false
+            locationStarted = false
+        }
         player?.stop()
         player = nil
-        isRunning = false
+        audioStarted = false
         if let interruptionObserver {
             NotificationCenter.default.removeObserver(interruptionObserver)
             self.interruptionObserver = nil
         }
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        updateStatus()
+    }
+
+    // MARK: - Audio silencieux
+
+    private func startSilentAudio() -> Bool {
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(.playback, mode: .default, options: [])
+            try session.setActive(true)
+            let audioPlayer: AVAudioPlayer
+            if let url = Bundle.main.url(forResource: "silent", withExtension: "wav") {
+                audioPlayer = try AVAudioPlayer(contentsOf: url)
+            } else {
+                audioPlayer = try AVAudioPlayer(data: Self.silentWAVData())
+            }
+            audioPlayer.numberOfLoops = -1 // boucle infinie
+            audioPlayer.volume = 0 // sortie muette : seul le maintien compte
+            audioPlayer.prepareToPlay()
+            player = audioPlayer
+            let playing = audioPlayer.play()
+            if playing {
+                observeInterruptions(session: session)
+            }
+            return playing
+        } catch {
+            // Sans audio, le maintien localisation (si « Toujours ») peut
+            // encore suffire ; au premier plan tout fonctionne toujours.
+            player = nil
+            return false
+        }
     }
 
     /// Reprend la boucle après une interruption système (appel, alarme…)
@@ -75,7 +113,7 @@ final class BackgroundKeeper {
             let type = (notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? NSNumber)?.uintValue
             let options = (notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? NSNumber)?.uintValue ?? 0
             Task { @MainActor [weak self] in
-                guard let self, self.isRunning, let player = self.player else { return }
+                guard let self, self.audioStarted, let player = self.player else { return }
                 let ended = AVAudioSession.InterruptionType.ended.rawValue
                 let shouldResume = AVAudioSession.InterruptionOptions.shouldResume.rawValue
                 if type == ended, (options & shouldResume) != 0 {
@@ -85,10 +123,70 @@ final class BackgroundKeeper {
         }
     }
 
-    /// Fabrique en mémoire un WAV PCM mono 8 kHz d'une seconde, au signal
-    /// quasi nul (motif 0, +1, 0, −1 : amplitude 1/32768, inaudible, et de
-    /// toute façon le volume du lecteur est à 0). Aucun fichier ressource
-    /// à embarquer dans le bundle.
+    // MARK: - Localisation en arrière-plan
+
+    private func startLocationUpdates() {
+        locationManager.delegate = self
+        // Précision grossière volontaire : on veut des mises à jour
+        // régulières pour rester éveillé, pas la position réelle
+        // (la position simulée part par le tunnel, pas par CoreLocation).
+        locationManager.desiredAccuracy = kCLLocationAccuracyThreeKilometers
+        locationManager.distanceFilter = 500
+        locationManager.allowsBackgroundLocationUpdates = true
+        locationManager.showsBackgroundLocationIndicator = true
+        switch locationManager.authorizationStatus {
+        case .notDetermined:
+            locationManager.requestWhenInUseAuthorization()
+        case .authorizedWhenInUse:
+            // Demande la montée en « Toujours », indispensable pour que
+            // les mises à jour continuent en arrière-plan.
+            locationManager.requestAlwaysAuthorization()
+        default:
+            break
+        }
+        locationManager.startUpdatingLocation()
+        locationStarted = true
+    }
+
+    // MARK: - CLLocationManagerDelegate
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        // Les valeurs réelles n'intéressent pas le maintien : rien à faire.
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        // Échec ponctuel (pas de signal, Wi-Fi seul…) : sans conséquence.
+    }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        // L'utilisateur vient peut-être d'accorder « Toujours » :
+        // rafraîchir le détail affiché dans le bandeau.
+        Task { @MainActor [weak self] in
+            self?.updateStatus()
+        }
+    }
+
+    // MARK: - État publié
+
+    private func updateStatus() {
+        let always = locationManager.authorizationStatus == .authorizedAlways
+        if audioStarted, always {
+            detailText = "Arrière-plan : actif (audio + localisation)"
+        } else if audioStarted {
+            detailText = "Arrière-plan : actif (audio)"
+        } else if locationStarted, always {
+            detailText = "Arrière-plan : actif (localisation)"
+        } else {
+            detailText = "Arrière-plan : inactif"
+        }
+        isRunning = audioStarted || (locationStarted && always)
+    }
+
+    // MARK: - Repli : WAV généré en mémoire
+
+    /// WAV PCM mono 8 kHz d'une seconde au signal quasi nul (motif
+    /// 0, +1, 0, −1 : amplitude 1/32768, inaudible), utilisé seulement
+    /// si `silent.wav` est introuvable dans le bundle.
     private static func silentWAVData() -> Data {
         let sampleRate: UInt32 = 8000
         let frames = Int(sampleRate)
@@ -109,13 +207,13 @@ final class BackgroundKeeper {
         appendLE32(36 + dataSize)
         appendString("WAVE")
         appendString("fmt ")
-        appendLE32(16) // taille du bloc fmt
-        appendLE16(1) // format PCM
+        appendLE32(16)
+        appendLE16(1) // PCM
         appendLE16(1) // mono
         appendLE32(sampleRate)
-        appendLE32(sampleRate * 2) // débit octets (mono 16 bits)
-        appendLE16(2) // taille d'un échantillon
-        appendLE16(16) // bits par échantillon
+        appendLE32(sampleRate * 2)
+        appendLE16(2)
+        appendLE16(16)
         appendString("data")
         appendLE32(dataSize)
         for index in 0..<frames {
