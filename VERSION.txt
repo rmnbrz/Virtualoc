@@ -4,6 +4,20 @@ Convention : chaque archive livrée s'appelle Virtualoc-vMAJOR.MINOR.zip
 et n'est jamais écrasée. Incrémenter MINOR pour un correctif ou un ajout,
 MAJOR pour une évolution importante du projet.
 
+v1.16 — déc. 2026
+  - Arrière-plan (suite) : l'audio seul (v1.11/v1.15) laissait le point
+    figé après un changement d'app. Durcissement du maintien audio :
+    * session en .mixWithOthers : l'audio de l'app cible (navigation,
+      jeu…) n'interrompt plus notre boucle silencieuse ;
+    * reprise SYSTÉMATIQUE de la boucle à la fin de toute interruption
+      (avant : seulement si l'option shouldResume était fournie) ;
+    * reprise également sur changement de route audio.
+    Une boucle mise en pause laissait iOS suspendre l'app pendant que
+    le trajet continuait « pour la forme » côté interface.
+  - Splash : fond indigo UNI (même couleur que l'écran de lancement
+    LaunchBackground, dans les deux modes clair/sombre) — transition
+    lancement -> splash invisible, plus de différence visible.
+
 v1.15 — déc. 2026
   - CRASH à chaque déplacement (Direct comme Trajet) avec les v1.12,
     v1.13 et v1.14 : le point commun est le mécanisme de localisation

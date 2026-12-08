@@ -21,6 +21,15 @@ import Foundation
 /// en v1.15 : seul l'audio (qui n'a jamais crashé, v1.11) subsiste,
 /// et l'app ne demande plus aucune autorisation de localisation.
 ///
+/// Durcissement v1.16 : l'audio seul laissait le point figé après un
+/// changement d'app (v1.11/v1.15). Causes probables : la boucle
+/// silencieuse était interrompue par l'audio de l'app cible, ou restait
+/// en pause faute d'option `shouldResume` — et une app qui ne joue plus
+/// rien se fait suspendre par iOS. D'où : session `.mixWithOthers`
+/// (l'audio d'une autre app n'interrompt plus notre boucle) et reprise
+/// systématique de la lecture après toute interruption ou tout
+/// changement de route audio.
+///
 /// `detailText` est affiché dans le bandeau de statut de l'app pour que
 /// l'utilisateur voie si le maintien est réellement actif.
 @MainActor
@@ -32,6 +41,7 @@ final class BackgroundKeeper: NSObject, ObservableObject {
 
     private var player: AVAudioPlayer?
     private var interruptionObserver: NSObjectProtocol?
+    private var routeChangeObserver: NSObjectProtocol?
     private var audioStarted = false
 
     override init() {
@@ -57,6 +67,10 @@ final class BackgroundKeeper: NSObject, ObservableObject {
             NotificationCenter.default.removeObserver(interruptionObserver)
             self.interruptionObserver = nil
         }
+        if let routeChangeObserver {
+            NotificationCenter.default.removeObserver(routeChangeObserver)
+            self.routeChangeObserver = nil
+        }
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         updateStatus()
     }
@@ -66,7 +80,10 @@ final class BackgroundKeeper: NSObject, ObservableObject {
     private func startSilentAudio() -> Bool {
         let session = AVAudioSession.sharedInstance()
         do {
-            try session.setCategory(.playback, mode: .default, options: [])
+            // .mixWithOthers (v1.16) : si l'app cible émet du son
+            // (navigation, jeu…), elle ne doit pas interrompre notre
+            // boucle — une boucle en pause = app suspendue = point figé.
+            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
             try session.setActive(true)
             let audioPlayer: AVAudioPlayer
             if let url = Bundle.main.url(forResource: "silent", withExtension: "wav") {
@@ -81,6 +98,7 @@ final class BackgroundKeeper: NSObject, ObservableObject {
             let playing = audioPlayer.play()
             if playing {
                 observeInterruptions(session: session)
+                observeRouteChanges(session: session)
             }
             return playing
         } catch {
@@ -92,8 +110,11 @@ final class BackgroundKeeper: NSObject, ObservableObject {
         }
     }
 
-    /// Reprend la boucle après une interruption système (appel, alarme…)
-    /// si iOS indique qu'il faut la reprendre.
+    /// Reprend la boucle après une interruption système (appel, alarme,
+    /// audio d'une autre app…). v1.16 : reprise SYSTÉMATIQUE à la fin de
+    /// l'interruption — avant, on ne reprenait que si `shouldResume` était
+    /// présent, et une boucle restée en pause laissait iOS suspendre
+    /// l'app (trajet figé en arrière-plan).
     private func observeInterruptions(session: AVAudioSession) {
         interruptionObserver = NotificationCenter.default.addObserver(
             forName: AVAudioSession.interruptionNotification,
@@ -101,12 +122,27 @@ final class BackgroundKeeper: NSObject, ObservableObject {
             queue: .main
         ) { [weak self] notification in
             let type = (notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? NSNumber)?.uintValue
-            let options = (notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? NSNumber)?.uintValue ?? 0
             Task { @MainActor [weak self] in
                 guard let self, self.audioStarted, let player = self.player else { return }
-                let ended = AVAudioSession.InterruptionType.ended.rawValue
-                let shouldResume = AVAudioSession.InterruptionOptions.shouldResume.rawValue
-                if type == ended, (options & shouldResume) != 0 {
+                if type == AVAudioSession.InterruptionType.ended.rawValue, !player.isPlaying {
+                    player.play()
+                }
+            }
+        }
+    }
+
+    /// Reprend aussi la boucle sur changement de route audio (casque
+    /// branché/débranché, sortie par défaut…), qui peut mettre la
+    /// lecture en pause silencieusement.
+    private func observeRouteChanges(session: AVAudioSession) {
+        routeChangeObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.routeChangeNotification,
+            object: session,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.audioStarted, let player = self.player else { return }
+                if !player.isPlaying {
                     player.play()
                 }
             }

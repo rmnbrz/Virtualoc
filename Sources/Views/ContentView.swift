@@ -81,7 +81,9 @@ struct ContentView: View {
 
     private var splashView: some View {
         ZStack {
-            LinearGradient(colors: [Color.indigo, Color.blue], startPoint: .top, endPoint: .bottom)
+            // Fond uni identique à l'écran de lancement (LaunchBackground,
+            // v1.16) : transition invisible, plus de flash sombre perçu.
+            Color(red: 0.345, green: 0.337, blue: 0.839)
                 .ignoresSafeArea()
             VStack(spacing: 18) {
                 Image(systemName: "location.circle.fill")
