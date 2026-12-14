@@ -74,6 +74,7 @@ Autour de ces deux modes :
 - **Recherche d'adresse** via le service Apple (sans clé ni compte).
 - **Bandeau de statut éphémère** à chaque nouveau point ou début de trajet :
   5 secondes maximum, retirable d'un toucher sur ✕ (v1.17).
+- **Maintien en arrière-plan** : audio silencieux en boucle **et** mises à jour de localisation (`allowsBackgroundLocationUpdates`), pour que le trajet continue quand vous ouvrez l'app cible ou verrouillez l'écran (v1.18).
 - **Erreurs en français**, avec la cause probable et le geste correctif.
 - **Cibles tactiles de 56 pt**, Dynamic Type et libellés VoiceOver en français.
 
@@ -186,7 +187,7 @@ d'appareil, pas de l'application :
 | La position ne change pas dans l'app cible | Fermez complètement l'app cible et rouvrez-la ; vérifiez le bandeau de statut de Virtualoc |
 | Erreur au premier lancement | Laissez le montage DDI se terminer (quelques dizaines de secondes), restez sur le Wi-Fi, puis réessayez |
 | La simulation « retombe » sur la vraie position | Virtualoc a été fermée de force, le Wi-Fi a coupé ou le VPN est tombé : reconnectez dans l'ordre VPN → Virtualoc |
-| Le trajet semble figé quand je passe à l'app cible | Le bandeau de statut (affiché 5 s au départ du trajet) indique l'état du maintien arrière-plan (audio silencieux). Ne fermez pas Virtualoc de force pendant un trajet |
+| Le trajet semble figé quand je passe à l'app cible | Le bandeau de statut (affiché 5 s au départ du trajet) indique l'état du maintien arrière-plan (« audio + localisation » attendu). Si la checklist signale « Pendant l'utilisation » seulement, passez l'autorisation de localisation à « Toujours » dans Réglages > Virtualoc > Position. Ne fermez pas Virtualoc de force pendant un trajet |
 | SideStore signale une signature expirée | Ouvrez SideStore sur le même Wi-Fi que d'habitude et laissez-le rafraîchir les apps |
 
 ## Compiler soi-même (sans Mac)

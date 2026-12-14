@@ -85,6 +85,30 @@ jobs:
           cp -R "$RUNNER_TEMP/Virtualoc.xcarchive/Products/Applications/Virtualoc.app" Payload/
           zip -r "Virtualoc-${GITHUB_REF_NAME}-unsigned.ipa" Payload
 
+      # GARDE-FOU (v1.18) : vérifie l'Info.plist RÉELLEMENT embarqué dans
+      # l'app. C'est un bloc `info:` dans project.yml qui, de la v1.3 à la
+      # v1.17, faisait régénérer par XcodeGen un plist minimal écrasant
+      # Sources/Info.plist en CI : l'IPA n'avait alors NI UIBackgroundModes
+      # (crash de la localisation d'arrière-plan + maintien inopérant) NI
+      # UILaunchScreen (flash sombre au lancement). Ce contrôle échoue
+      # bruyamment si le plist perd une clé vitale.
+      - name: Vérifier l'Info.plist embarqué
+        run: |
+          PLIST="$RUNNER_TEMP/Virtualoc.xcarchive/Products/Applications/Virtualoc.app/Info.plist"
+          for key in NSLocationWhenInUseUsageDescription \
+                     NSLocationAlwaysAndWhenInUseUsageDescription \
+                     NSLocationAlwaysUsageDescription \
+                     UILaunchScreen UIFileSharingEnabled; do
+            /usr/libexec/PlistBuddy -c "Print :$key" "$PLIST" >/dev/null 2>&1 \
+              || { echo "[X] Clé absente de l'Info.plist embarqué : $key"; exit 1; }
+          done
+          for mode in audio location; do
+            /usr/libexec/PlistBuddy -c "Print :UIBackgroundModes" "$PLIST" 2>/dev/null \
+              | grep -qE "^[[:space:]]*$mode$" \
+              || { echo "[X] Mode d'arrière-plan absent de l'Info.plist embarqué : $mode"; exit 1; }
+          done
+          echo "Info.plist embarqué conforme (localisation, modes arrière-plan, écran de lancement)."
+
       - name: Créer la release GitHub et joindre l'IPA
         env:
           GH_TOKEN: ${{ github.token }}

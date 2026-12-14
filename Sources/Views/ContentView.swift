@@ -81,6 +81,10 @@ struct ContentView: View {
             // retiré : l'éventuelle boîte de dialogue d'autorisation
             // n'apparaît pas par-dessus le splash (v1.17).
             setup.requestLocation()
+            // v1.18 : montée en « Toujours autoriser » demandée ICI, au
+            // lancement (jamais au moment d'un déplacement) : c'est elle
+            // qui autorise le maintien en arrière-plan par localisation.
+            keeper.requestAlwaysIfNeeded()
         }
         // Bandeau éphémère (v1.17) : un identifiant stable par événement
         // (nouveau point, début de trajet). La position qui change chaque

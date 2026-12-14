@@ -15,7 +15,11 @@ targets:
     type: application
     platform: iOS
     sources:
-      - Sources
+      # Info.plist est EXCLU des sources : il est référencé uniquement via
+      # INFOPLIST_FILE ci-dessous.
+      - path: Sources
+        excludes:
+          - "Info.plist"
       - Resources
     dependencies:
       - package: LocSimCore
@@ -30,14 +34,22 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.9"
         CODE_SIGN_STYLE: Automatic
-        # Info.plist explicite (Sources/Info.plist) : requis par XcodeGen 2.49,
-        # qui refuse un bloc info: sans chemin ("path": Nothing found).
-        # Il contient les permissions FR, les modes arrière-plan (audio+location)
-        # et le partage de fichiers (dépôt du fichier de pairing via Documents).
+        # Info.plist explicite (Sources/Info.plist) : permissions FR, modes
+        # arrière-plan (audio + location), écran de lancement et partage de
+        # fichiers.
+        #
+        # IMPORTANT (correctif v1.18) : PAS de bloc `info:` ici. Un bloc
+        # `info: path:` fait GÉNÉRER par XcodeGen un Info.plist minimal qui
+        # ÉCRASE notre fichier au moment de `xcodegen generate` — c'est ce
+        # qui s'est produit en CI de la v1.3 à la v1.17 : l'IPA embarquait
+        # un plist sans UIBackgroundModes (crash de la localisation
+        # d'arrière-plan v1.12-v1.14), sans descriptions de localisation et
+        # sans UILaunchScreen (flash sombre du lancement). Vérification
+        # automatique des clés ajoutée dans les workflows.
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Sources/Info.plist
+        MARKETING_VERSION: "1.0.10"
+        CURRENT_PROJECT_VERSION: "10"
         # Icône de l'app : jeu complet généré depuis le logo fourni (v1.12),
         # dans Resources/Assets.xcassets/AppIcon.appiconset.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-    info:
-      path: Sources/Info.plist

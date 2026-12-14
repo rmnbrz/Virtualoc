@@ -1,43 +1,57 @@
-# Virtualoc v1.0.9 — Ouverture sur la position réelle ou le dernier point, bandeau éphémère
+# Virtualoc v1.0.10 — Cause racine trouvée : arrière-plan rétabli, lancement réparé
 
-Cette version s'occupe de trois demandes d'usage : l'écran de chargement,
-la position à l'ouverture de l'app et le bandeau de statut.
+Cette version corrige le défaut de fond qui expliquait **tout l'historique**
+des versions précédentes : l'IPA publié embarquait un `Info.plist` vide
+généré par XcodeGen au lieu du vrai fichier du projet.
 
-## Nouveautés
+## Le défaut de fond (corrigé)
 
-- **Ouverture sur la position réelle ou le dernier point** : au lancement,
-  la carte et la sélection se placent sur votre position réelle ; tant
-  qu'elle n'est pas encore connue, l'app s'ouvre sur le **dernier point
-  simulé mémorisé sur l'iPad**. Dès que la position réelle arrive (et si
-  vous n'avez encore rien choisi), elle prend le relais.
-- **Bandeau éphémère** : le bandeau de statut n'est plus permanent. Il
-  apparaît à chaque nouveau point ou début de trajet, s'efface tout seul
-  après **5 secondes maximum** et peut être retiré immédiatement d'un
-  toucher sur ✕. L'état complet reste lisible dans le panneau de contrôle.
-- **Écran de chargement raccord** : l'écran de lancement système et
-  l'écran de chargement de l'app affichent désormais exactement la même
-  chose — fond vert profond du logo + logo de l'app au centre — pour une
-  transition sans changement visible. (Le splash ne « clignote » plus
-  entre deux couleurs.)
-- **« Ma position » fiabilisé** : le toucher sur « Ma position » met la
-  sélection à jour dès que la position réelle arrive (elle était parfois
-  lue une fraction de seconde trop tôt et restait sans effet).
-- **Retour à la position réelle** : le bouton ramène la sélection et la
-  carte sur votre position réelle, et oublie le dernier point mémorisé.
+Depuis la v1.3, le fichier `project.yml` demandait à XcodeGen de *régénérer*
+un `Info.plist` minimal, ce qui **écrasait** le nôtre au moment de la
+compilation en CI. L'app publiée n'avait donc :
 
-## Pourquoi pas plus ?
+- **aucun `UIBackgroundModes`** → le maintien en arrière-plan (audio comme
+  localisation) ne pouvait pas fonctionner, et activer la localisation
+  d'arrière-plan faisait planter l'app (c'est le crash des v1.0.4 → v1.0.6) ;
+- **aucune description de localisation** dans le plist ;
+- **aucun `UILaunchScreen`** → l'écran de lancement système était noir :
+  c'était le « flash sombre » avant l'écran de chargement ;
+- **aucun partage de fichiers** (dépôt du pairing par Documents).
 
-Le crash des versions précédentes (v1.0.4 → v1.0.6) venait du mécanisme de
-localisation d'arrière-plan, retiré depuis la v1.0.7. Cette version ne le
-réintroduit pas : le maintien en arrière-plan reste l'audio silencieux
-durci (v1.0.8).
+Le bloc fautif est supprimé, et une **vérification automatique** dans les
+deux workflows CI contrôle désormais le plist réellement embarqué dans
+l'app : le build échoue si une clé vitale manque.
+
+## Déplacement en arrière-plan rétabli
+
+- **Localisation d'arrière-plan** (`allowsBackgroundLocationUpdates`,
+  précision grossière, sans pause automatique) : le mécanisme fiable
+  d'iOS, désormais sûr puisque le plist est correct. Mesure de sécurité :
+  le drapeau n'est posé que si le plist de l'app contient bien le mode
+  `location` et si l'autorisation « Toujours » est accordée.
+- **Audio silencieux** en boucle conservé en renfort (volume 1 sur un
+  signal quasi nul, mixage avec les autres apps, reprise automatique).
+- **« Toujours autoriser » demandé au lancement**, après l'écran de
+  chargement — jamais au moment d'un déplacement.
+- Le bandeau indique l'état réel : « Arrière-plan : actif (audio +
+  localisation) », « (localisation) », « (audio silencieux) » ou
+  « (audio seul) — autorisez “Toujours”… ».
+- La checklist distingue « Toujours » (vert) de « Pendant l'utilisation »
+  (avertissement, avec le chemin de réglage).
+
+## Écran de lancement
+
+Avec `UILaunchScreen` enfin embarqué, l'écran de lancement système affiche
+le fond vert et le logo : le passage vers l'écran de chargement doit être
+une simple continuité, sans assombrissement.
 
 ## Installation
 
-1. Téléchargez `Virtualoc-v1.0.9-unsigned.ipa` (asset de cette release).
+1. Téléchargez `Virtualoc-v1.0.10-unsigned.ipa` (asset de cette release).
 2. Installez-le avec **SideStore** (signature Apple ID gratuit, 7 jours
    renouvelables automatiquement).
-3. Activez le **Mode développeur** iOS si nécessaire.
+3. Au premier lancement : acceptez « Pendant l'utilisation » **puis**
+   « Toujours » (deux questions successives, c'est normal).
 4. Le fichier de pairing et LocalDevVPN restent valables : rien à refaire.
 
 Le guide complet (prérequis, limites, dépannage) est dans le

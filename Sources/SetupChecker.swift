@@ -155,13 +155,31 @@ final class SetupChecker: NSObject, ObservableObject, CLLocationManagerDelegate 
             SetupItem(
                 id: "localisation",
                 title: "Autorisation de localisation",
-                detail: locationAuthorization == .authorizedWhenInUse || locationAuthorization == .authorizedAlways
-                        ? "Autorisation accordée."
-                        : "Accordée pour afficher votre position réelle sur la carte (optionnel pour simuler).",
-                status: (locationAuthorization == .authorizedWhenInUse || locationAuthorization == .authorizedAlways) ? .ok : .warning,
+                detail: authorizationDetail,
+                status: authorizationDetailStatus,
                 helpAnchor: "autorisation"
             ),
         ]
+    }
+
+    /// Texte de la ligne « Autorisation de localisation » de la checklist (v1.18).
+    private var authorizationDetail: String {
+        switch locationAuthorization {
+        case .authorizedAlways:
+            return "Autorisation « Toujours » accordée : le maintien en arrière-plan (localisation + audio) est complet."
+        case .authorizedWhenInUse:
+            return "« Pendant l'utilisation » seulement : passez à « Toujours » dans Réglages > Virtualoc > Position pour que le trajet continue en arrière-plan."
+        default:
+            return "Accordée pour afficher votre position réelle sur la carte et maintenir le trajet en arrière-plan."
+        }
+    }
+
+    private var authorizationDetailStatus: CheckStatus {
+        switch locationAuthorization {
+        case .authorizedAlways: return .ok
+        case .authorizedWhenInUse: return .warning
+        default: return .warning
+        }
     }
 
     /// Conditions minimales pour tenter une simulation avec le moteur réel.

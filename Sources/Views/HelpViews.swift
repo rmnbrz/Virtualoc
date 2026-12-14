@@ -30,8 +30,11 @@ struct SetupHelpView: View {
                     helpRow(icon: "folder.badge.plus",
                             title: "3. Importer le fichier d'autorisation",
                             detail: "L'import se fait une fois. Si l'app affiche encore un point rouge sur cette ligne de la checklist, le fichier est absent ou expiré (mise à jour iPadOS ou réinitialisation).")
+                    helpRow(icon: "location.circle.fill",
+                            title: "4. Autoriser la localisation « Toujours »",
+                            detail: "Au lancement, iOS demande d'abord « Pendant l'utilisation », puis « Toujours ». Acceptez les deux : c'est ce qui permet au trajet de continuer quand vous passez à l'app cible ou verrouillez l'écran (localisation d'arrière-plan + audio silencieux).")
                     helpRow(icon: "map.fill",
-                            title: "4. Premier test dans Plans",
+                            title: "5. Premier test dans Plans",
                             detail: "Simulez un point éloigné, ouvrez Plans : le point bleu doit être au lieu simulé. Touchez ensuite « Revenir à la position réelle » et vérifiez le retour.")
                 }
 

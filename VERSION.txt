@@ -4,6 +4,47 @@ Convention : chaque archive livrée s'appelle Virtualoc-vMAJOR.MINOR.zip
 et n'est jamais écrasée. Incrémenter MINOR pour un correctif ou un ajout,
 MAJOR pour une évolution importante du projet.
 
+v1.18 — déc. 2026
+  - CAUSE RACINE ENFIN TROUVÉE (et corrigée) : l'IPA publié embarquait un
+    Info.plist VIDE généré par XcodeGen. Le bloc `info:` de project.yml
+    faisait régénérer un plist minimal qui écrasait Sources/Info.plist au
+    moment de `xcodegen generate` en CI — vérifié sur les IPA v1.0.4 à
+    v1.0.9 : aucun UIBackgroundModes, aucune description de localisation,
+    aucun UILaunchScreen, ni partage de fichiers.
+    Conséquences (tout l'historique s'explique) :
+    * CRASH v1.12–v1.14 : allowsBackgroundLocationUpdates = true sans le
+      mode `location` dans le plist = exception fatale. La localisation
+      n'y était pour rien ; c'était le plist manquant.
+    * Maintien INOPÉRANT v1.11–v1.17 (audio seul) : sans UIBackgroundModes
+      audio, iOS suspendait l'app malgré la boucle silencieuse.
+    * FLASH SOMBRE du lancement (v1.15–v1.17) : sans UILaunchScreen dans
+      le plist réel, l'écran de lancement système restait noir.
+  - project.yml : SUPPRESSION du bloc `info:` (et exclusion de
+    Sources/Info.plist des sources) ; INFOPLIST_FILE pointe désormais
+    réellement sur notre plist. MARKETING_VERSION 1.0.10 / build 10.
+  - CI : garde-fou « Vérifier l'Info.plist embarqué » dans build-ipa.yml
+    et release.yml (clés de localisation, UILaunchScreen,
+    UIFileSharingEnabled, modes audio + location) : le job échoue si le
+    plist de l'app perd une clé vitale.
+  - ARRIÈRE-PLAN RÉTABLI (v1.18) : double maintien audio silencieux +
+    localisation d'arrière-plan, désormais SÛR car le plist est correct :
+    * localisation : desiredAccuracy 3 km, pausesLocationUpdatesAutomatically
+      = false, allowsBackgroundLocationUpdates posé UNIQUEMENT si
+      l'autorisation « Toujours » est accordée ET si le plist du bundle
+      contient bien le mode location (garde-fou supportsBackgroundLocation) ;
+    * « Toujours » demandé AU LANCEMENT après le splash
+      (requestAlwaysIfNeeded) — jamais au moment d'un déplacement ; montée
+      enchaînée après le premier « Pendant l'utilisation » ;
+    * audio : volume 1.0 sur le signal quasi nul (un volume 0 peut être
+      traité comme « rien ne joue »), .mixWithOthers, reprise systématique
+      après interruption et sur changement de route ;
+    * bandeau : « Arrière-plan : actif (audio + localisation) » /
+      « (localisation) » / « (audio silencieux) » / « (audio seul) —
+      autorisez « Toujours »… ».
+  - Checklist : distingue « Toujours » (ok) de « Pendant l'utilisation »
+    (avertissement, avec le chemin de réglage).
+  - InfoPlist.strings : ajout de NSLocationAlwaysUsageDescription.
+
 v1.17 — déc. 2026
   - Ouverture : la carte et la sélection se placent sur la position réelle ;
     tant qu'elle n'est pas connue, sur le DERNIER POINT simulé mémorisé
