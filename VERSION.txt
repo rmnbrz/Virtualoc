@@ -4,6 +4,31 @@ Convention : chaque archive livrée s'appelle Virtualoc-vMAJOR.MINOR.zip
 et n'est jamais écrasée. Incrémenter MINOR pour un correctif ou un ajout,
 MAJOR pour une évolution importante du projet.
 
+v1.17 — déc. 2026
+  - Ouverture : la carte et la sélection se placent sur la position réelle ;
+    tant qu'elle n'est pas connue, sur le DERNIER POINT simulé mémorisé
+    sur l'iPad (UserDefaults, « dernierPointSimule »). Dès que la position
+    réelle arrive et que rien n'a été choisi, elle prend le relais (un
+    seul recentrage automatique par lancement). La mémoire du dernier
+    point est enregistrée à chaque point atteint, à l'arrêt d'un trajet,
+    et au passage en arrière-plan pendant un trajet ; elle est oubliée
+    lors d'un retour explicite à la position réelle.
+  - « Ma position » fiabilisé : la sélection attend l'arrivée du relevé
+    (RealFix horodaté, Equatable) au lieu de lire une valeur parfois
+    encore vide ; nouvelle demande de relevé après accord d'autorisation.
+  - Bandeau de statut ÉPHÉMÈRE : plus permanent. Affiché 5 s maximum à
+    chaque nouveau point ou début de trajet (clé stable par événement :
+    la progression du trajet ne le relance pas), retirable d'un toucher
+    sur ✕, disparaît seul. L'état complet reste dans le panneau.
+  - Écran de chargement refait : écran de lancement système et splash
+    affichent la même chose — fond vert profond du logo (LaunchBackground
+    0,000/0,302/0,231) + logo de l'app arrondi centré (LaunchLogo, 160 pt,
+    UILaunchScreen UIImageName) + « Virtualoc » + indicateur. Transition
+    sans changement visible ; la demande de position réelle est faite
+    après le splash pour que l'alerte d'autorisation ne le recouvre pas.
+  - Docs : README (fonctionnement, bandeau, dépannage) et RELEASE_NOTES
+    (en-tête v1.0.9) alignés.
+
 v1.16 — déc. 2026
   - Arrière-plan (suite) : l'audio seul (v1.11/v1.15) laissait le point
     figé après un changement d'app. Durcissement du maintien audio :

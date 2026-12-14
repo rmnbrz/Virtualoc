@@ -4,11 +4,14 @@ import CoreLocation
 /// Carte « Point de départ » : toujours calculée automatiquement —
 /// position réelle si rien n'est simulé, sinon le dernier point créé.
 struct DepartureCard: View {
+    @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var setup: SetupChecker
     @EnvironmentObject private var engine: CoreEngineAdapter
 
     private var departure: DepartureInfo {
-        currentDeparture(state: engine.state, realCoordinate: setup.lastRealCoordinate)
+        currentDeparture(state: engine.state,
+                         realCoordinate: setup.lastRealCoordinate,
+                         lastPoint: appState.lastPoint)
     }
 
     var body: some View {
@@ -26,7 +29,7 @@ struct DepartureCard: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text(departure.isReal ? "Réel" : "Simulé")
+                Text(departure.isReal ? "Réel" : (departure.isLastKnown ? "Mémorisé" : "Simulé"))
                     .font(.caption.weight(.bold))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
@@ -36,7 +39,9 @@ struct DepartureCard: View {
             }
             Text(departure.isReal
                  ? "Aucune simulation active : le prochain déplacement partira d'ici."
-                 : "Dernier point créé : le prochain déplacement partira d'ici.")
+                 : (departure.isLastKnown
+                    ? "Dernier point simulé mémorisé sur l'iPad : il sera remplacé par votre position réelle dès qu'elle sera connue."
+                    : "Dernier point créé : le prochain déplacement partira d'ici."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -55,7 +60,9 @@ struct TravelControlsView: View {
     @State private var errorText: String?
 
     private var departure: DepartureInfo {
-        currentDeparture(state: engine.state, realCoordinate: setup.lastRealCoordinate)
+        currentDeparture(state: engine.state,
+                         realCoordinate: setup.lastRealCoordinate,
+                         lastPoint: appState.lastPoint)
     }
 
     private var distanceMeters: Double {

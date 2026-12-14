@@ -7,6 +7,16 @@ enum CheckStatus {
     case ok, warning, missing, unknown
 }
 
+/// Un relevé de position réelle reçu de Core Location (v1.17).
+/// Identifiant neuf à chaque relevé : l'interface réagit à chaque arrivée
+/// (comparaison Equatable garantie, sans dépendre de la conformité de
+/// CLLocationCoordinate2D).
+struct RealFix: Equatable {
+    let id = UUID()
+    let latitude: Double
+    let longitude: Double
+}
+
 /// Un point de la checklist d'installation, expliqué en français.
 struct SetupItem: Identifiable {
     let id: String
@@ -25,6 +35,8 @@ final class SetupChecker: NSObject, ObservableObject, CLLocationManagerDelegate 
     @Published private(set) var vpnLikelyConnected: Bool = false
     @Published private(set) var locationAuthorization: CLAuthorizationStatus = .notDetermined
     @Published private(set) var lastRealCoordinate: CLLocationCoordinate2D?
+    /// Dernier relevé reçu (v1.17), utilisé pour l'ouverture de l'app.
+    @Published private(set) var lastRealFix: RealFix?
 
     private let pathMonitor = NWPathMonitor()
     private let locationManager = CLLocationManager()
@@ -48,7 +60,10 @@ final class SetupChecker: NSObject, ObservableObject, CLLocationManagerDelegate 
         refreshVPNHint()
     }
 
-    /// À appeler quand l'utilisateur touche « Ma position ».
+    /// Demande un relevé de position réelle (ouverture de l'app, bouton
+    /// « Ma position », retour à la position réelle). Si l'autorisation
+    /// n'est pas encore accordée, iOS pose la question « Lorsque l'app est
+    /// utilisée » et le relevé suit dès la réponse (v1.17).
     func requestLocation() {
         if locationManager.authorizationStatus == .notDetermined {
             locationManager.requestWhenInUseAuthorization()
@@ -83,7 +98,10 @@ final class SetupChecker: NSObject, ObservableObject, CLLocationManagerDelegate 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let last = locations.last else { return }
         Task { @MainActor [weak self] in
-            self?.lastRealCoordinate = last.coordinate
+            guard let self else { return }
+            self.lastRealCoordinate = last.coordinate
+            self.lastRealFix = RealFix(latitude: last.coordinate.latitude,
+                                       longitude: last.coordinate.longitude)
         }
     }
 
@@ -94,7 +112,16 @@ final class SetupChecker: NSObject, ObservableObject, CLLocationManagerDelegate 
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         let status = manager.authorizationStatus
-        Task { @MainActor [weak self] in self?.locationAuthorization = status }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.locationAuthorization = status
+            // Autorisation accordée à l'instant (premier lancement) : on
+            // redemande un relevé, la demande initiale ayant pu échouer
+            // avant la réponse de l'utilisateur (v1.17).
+            if (status == .authorizedWhenInUse || status == .authorizedAlways) && self.lastRealFix == nil {
+                self.locationManager.requestLocation()
+            }
+        }
     }
 
     // MARK: - Checklist présentée à l'utilisateur

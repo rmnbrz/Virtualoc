@@ -260,11 +260,14 @@ struct ControlPanelView: View {
             errorText = EngineError.invalidCoordinates.localizedDescription
             return
         }
+        let name = appState.selectedName
         Task {
             do {
-                try await engine.simulate(name: appState.selectedName, latitude: lat, longitude: lon)
+                try await engine.simulate(name: name, latitude: lat, longitude: lon)
                 appState.recordDirectJump()
-                store.recordRecent(name: appState.selectedName, latitude: lat, longitude: lon)
+                // v1.17 : le point atteint devient le « dernier point » mémorisé.
+                appState.rememberLastPoint(name: name, latitude: lat, longitude: lon)
+                store.recordRecent(name: name, latitude: lat, longitude: lon)
             } catch {
                 errorText = error.localizedDescription
             }
@@ -286,6 +289,12 @@ struct ControlPanelView: View {
         Task {
             do {
                 try await engine.clear()
+                // Retour explicite à la position réelle : le dernier point
+                // mémorisé est oublié et la sélection revient sur la
+                // position réelle dès son relevé (v1.17).
+                appState.forgetLastPoint()
+                appState.realSelectionPending = true
+                setup.requestLocation()
             } catch {
                 errorText = error.localizedDescription
             }

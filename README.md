@@ -50,6 +50,10 @@ Le **point de départ est toujours automatique** :
 - si rien n'est simulé : c'est votre **position réelle** ;
 - sinon : le **dernier point créé** (destination atteinte ou arrêt en cours de trajet).
 
+À **l'ouverture de l'app**, la carte et la sélection se placent sur votre
+position réelle ou, tant qu'elle n'est pas encore connue, sur le **dernier
+point simulé mémorisé sur l'iPad** (v1.17).
+
 Vous choisissez ensuite le prochain point (épingle sur la carte, recherche
 d'adresse, coordonnées, favori, point récent) et la façon de l'atteindre.
 
@@ -68,7 +72,8 @@ Autour de ces deux modes :
 - **Import du fichier de pairing** intégré (bouton dans la checklist).
 - **Favoris en pastilles** et **points récents** : vos lieux habituels en un toucher.
 - **Recherche d'adresse** via le service Apple (sans clé ni compte).
-- **Bandeau de statut permanent** pendant une simulation ou un trajet.
+- **Bandeau de statut éphémère** à chaque nouveau point ou début de trajet :
+  5 secondes maximum, retirable d'un toucher sur ✕ (v1.17).
 - **Erreurs en français**, avec la cause probable et le geste correctif.
 - **Cibles tactiles de 56 pt**, Dynamic Type et libellés VoiceOver en français.
 
@@ -139,8 +144,10 @@ la simulation s'efface et la position réelle reprend le relais.
 
 Notes d'usage :
 
-- Pendant un trajet, le bandeau de statut indique la position courante ;
-  « Arrêter le trajet ici » fait de ce point le nouveau départ.
+- Le bandeau de statut apparaît 5 secondes à chaque nouveau point ou début
+  de trajet (retirable d'un toucher sur ✕) ; « Arrêter le trajet ici » fait
+  de la position courante le nouveau départ. L'état complet reste visible
+  dans le panneau (« Point de départ », compte à rebours, etc.).
 - Gardez Virtualoc ouverte ou en arrière-plan pendant la simulation :
   iOS réinitialise la position simulée si le canal reste silencieux trop
   longtemps (Virtualoc renvoie donc la position toutes les 30 secondes).
@@ -179,7 +186,7 @@ d'appareil, pas de l'application :
 | La position ne change pas dans l'app cible | Fermez complètement l'app cible et rouvrez-la ; vérifiez le bandeau de statut de Virtualoc |
 | Erreur au premier lancement | Laissez le montage DDI se terminer (quelques dizaines de secondes), restez sur le Wi-Fi, puis réessayez |
 | La simulation « retombe » sur la vraie position | Virtualoc a été fermée de force, le Wi-Fi a coupé ou le VPN est tombé : reconnectez dans l'ordre VPN → Virtualoc |
-| Le trajet semble figé quand je passe à l'app cible | Le bandeau de statut affiche l'état du maintien arrière-plan (audio silencieux + localisation). Pour le double maintien, autorisez la localisation « Toujours » quand iOS le demande ; ne fermez pas Virtualoc de force pendant un trajet |
+| Le trajet semble figé quand je passe à l'app cible | Le bandeau de statut (affiché 5 s au départ du trajet) indique l'état du maintien arrière-plan (audio silencieux). Ne fermez pas Virtualoc de force pendant un trajet |
 | SideStore signale une signature expirée | Ouvrez SideStore sur le même Wi-Fi que d'habitude et laissez-le rafraîchir les apps |
 
 ## Compiler soi-même (sans Mac)

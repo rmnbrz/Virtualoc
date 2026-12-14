@@ -46,6 +46,22 @@ struct MapPanelView: View {
                 .padding(DS.spacing)
             }
         }
+        // v1.17 : recentrage demandé (ouverture de l'app sur la position
+        // réelle ou le dernier point, bouton « Ma position »).
+        .onChange(of: appState.focusRequest) { _, request in
+            if let request {
+                focus(on: CLLocationCoordinate2D(latitude: request.latitude, longitude: request.longitude))
+            }
+        }
+        // Repli à l'apparition de la carte : une demande de recentrage
+        // posée avant l'affichage de la vue ne déclenche pas onChange.
+        .onAppear {
+            if let request = appState.focusRequest {
+                focus(on: CLLocationCoordinate2D(latitude: request.latitude, longitude: request.longitude))
+            } else if let selected = appState.selectedCoordinate {
+                focus(on: selected)
+            }
+        }
     }
 
     // MARK: - Carte
@@ -153,10 +169,15 @@ struct MapPanelView: View {
 
     private var myPositionButton: some View {
         Button {
+            // v1.17 : la position réelle arrive de façon asynchrone ; la
+            // sélection et le recentrage se font dès sa réception
+            // (voir ContentView, onChange de lastRealFix).
+            appState.realSelectionPending = true
             setup.requestLocation()
-            if let real = setup.lastRealCoordinate {
-                focus(on: real)
+            if let real = setup.lastRealFix {
+                appState.realSelectionPending = false
                 appState.setCoordinate(latitude: real.latitude, longitude: real.longitude, name: "Ma position réelle")
+                appState.requestFocus(latitude: real.latitude, longitude: real.longitude)
             }
         } label: {
             Label("Ma position", systemImage: "location.fill")

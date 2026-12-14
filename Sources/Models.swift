@@ -39,7 +39,7 @@ enum TravelMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-/// État de la simulation, tel qu'affiché dans le bandeau permanent.
+/// État de la simulation, tel qu'affiché dans le bandeau de statut (éphémère depuis v1.17).
 enum SimulationState: Equatable {
     case idle
     case activePoint(name: String, latitude: Double, longitude: Double, since: Date)
@@ -79,13 +79,18 @@ struct DepartureInfo {
     var latitude: Double
     var longitude: Double
     var isReal: Bool
+    /// Vrai quand il s'agit du dernier point simulé mémorisé sur l'iPad,
+    /// utilisé au lancement tant que la position réelle n'est pas connue (v1.17).
+    var isLastKnown: Bool = false
 
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
 }
 
-func currentDeparture(state: SimulationState, realCoordinate: CLLocationCoordinate2D?) -> DepartureInfo {
+func currentDeparture(state: SimulationState,
+                      realCoordinate: CLLocationCoordinate2D?,
+                      lastPoint: Place? = nil) -> DepartureInfo {
     switch state {
     case .activePoint(let name, let lat, let lon, _):
         return DepartureInfo(name: name, latitude: lat, longitude: lon, isReal: false)
@@ -94,6 +99,13 @@ func currentDeparture(state: SimulationState, realCoordinate: CLLocationCoordina
     case .idle:
         if let real = realCoordinate {
             return DepartureInfo(name: "Position réelle (Wi-Fi)", latitude: real.latitude, longitude: real.longitude, isReal: true)
+        }
+        if let last = lastPoint {
+            return DepartureInfo(name: last.name,
+                                 latitude: last.latitude,
+                                 longitude: last.longitude,
+                                 isReal: false,
+                                 isLastKnown: true)
         }
         return DepartureInfo(name: "Position réelle inconnue (Paris par défaut)", latitude: 48.8566, longitude: 2.3522, isReal: true)
     }
@@ -119,6 +131,14 @@ enum CoordinateParser {
 
 // MARK: - État global de l'interface
 
+/// Demande de recentrage de la carte (ouverture de l'app, bouton « Ma position »).
+/// Un identifiant neuf à chaque demande : même coordonnée ⇒ nouveau recentrage.
+struct FocusRequest: Equatable {
+    let id = UUID()
+    let latitude: Double
+    let longitude: Double
+}
+
 @MainActor
 final class AppState: ObservableObject {
     @Published var mode: TravelMode = .direct
@@ -126,8 +146,17 @@ final class AppState: ObservableObject {
     /// Nom libre de la destination choisie (recherche, favori, épingle…).
     @Published var selectedName: String = "Position choisie"
     /// Champs de saisie de la destination, en texte pour accepter la virgule française.
-    @Published var latitudeText: String = "48,8566"
-    @Published var longitudeText: String = "2,3522"
+    /// Toute saisie manuelle vaut choix de l'utilisateur (v1.17).
+    @Published var latitudeText: String = "48,8566" {
+        didSet {
+            if !isSeedingFromPosition && oldValue != latitudeText { destinationChosenByUser = true }
+        }
+    }
+    @Published var longitudeText: String = "2,3522" {
+        didSet {
+            if !isSeedingFromPosition && oldValue != longitudeText { destinationChosenByUser = true }
+        }
+    }
 
     @Published var searchText: String = ""
 
@@ -140,11 +169,69 @@ final class AppState: ObservableObject {
     let directCooldownSeconds: TimeInterval = 60
     @Published private(set) var lastDirectJumpAt: Date?
 
+    /// Dernier point simulé, mémorisé sur l'iPad (v1.17) : au lancement,
+    /// si la position réelle n'est pas encore connue, l'app s'ouvre sur ce
+    /// dernier point plutôt que sur une position par défaut.
+    @Published private(set) var lastPoint: Place?
+
+    /// Vrai dès que l'utilisateur a choisi lui-même une destination
+    /// (épingle, recherche, favori, saisie, « Ma position »). Tant qu'il
+    /// est faux, l'ouverture de l'app remplit la sélection avec la
+    /// position réelle ou, à défaut, le dernier point mémorisé (v1.17).
+    @Published private(set) var destinationChosenByUser = false
+
+    /// Recentrage demandé de la carte (v1.17).
+    @Published var focusRequest: FocusRequest?
+
+    /// Vrai après un toucher sur « Ma position » : la sélection sera
+    /// mise à jour dès que la position réelle arrivera (v1.17).
+    @Published var realSelectionPending = false
+
+    private var isSeedingFromPosition = false
+
     init() {
         let saved = UserDefaults.standard.double(forKey: "vitesseParDefautKmh")
         defaultSpeedKmh = saved > 0 ? saved : 5
         let stamp = UserDefaults.standard.double(forKey: "dernierSautDirect")
         lastDirectJumpAt = stamp > 0 ? Date(timeIntervalSince1970: stamp) : nil
+        if let data = UserDefaults.standard.data(forKey: "dernierPointSimule"),
+           let place = try? JSONDecoder().decode(Place.self, from: data) {
+            lastPoint = place
+        }
+    }
+
+    /// v1.17 : à l'ouverture, tant que l'utilisateur n'a rien choisi, la
+    /// sélection et la carte se placent sur la position réelle ou, à
+    /// défaut, sur le dernier point simulé mémorisé.
+    func seedOpeningSelection(latitude: Double, longitude: Double, name: String) {
+        guard !destinationChosenByUser else { return }
+        isSeedingFromPosition = true
+        latitudeText = CoordinateParser.format(latitude)
+        longitudeText = CoordinateParser.format(longitude)
+        selectedName = name
+        isSeedingFromPosition = false
+        requestFocus(latitude: latitude, longitude: longitude)
+    }
+
+    /// Demande un recentrage de la carte sur la coordonnée donnée.
+    func requestFocus(latitude: Double, longitude: Double) {
+        focusRequest = FocusRequest(latitude: latitude, longitude: longitude)
+    }
+
+    /// Mémorise le dernier point simulé (arrivée d'un saut direct, position
+    /// courante à l'arrêt d'un trajet, position intermédiaire en trajet).
+    func rememberLastPoint(name: String, latitude: Double, longitude: Double) {
+        let place = Place(name: name, latitude: latitude, longitude: longitude)
+        lastPoint = place
+        if let data = try? JSONEncoder().encode(place) {
+            UserDefaults.standard.set(data, forKey: "dernierPointSimule")
+        }
+    }
+
+    /// Oublie le dernier point mémorisé (retour explicite à la position réelle).
+    func forgetLastPoint() {
+        lastPoint = nil
+        UserDefaults.standard.removeObject(forKey: "dernierPointSimule")
     }
 
     var selectedLatitude: Double? { CoordinateParser.parse(latitudeText) }
@@ -172,8 +259,11 @@ final class AppState: ObservableObject {
     }
 
     func setCoordinate(latitude: Double, longitude: Double, name: String? = nil) {
+        destinationChosenByUser = true
+        isSeedingFromPosition = true
         latitudeText = CoordinateParser.format(latitude)
         longitudeText = CoordinateParser.format(longitude)
+        isSeedingFromPosition = false
         if let name, !name.isEmpty { selectedName = name }
     }
 

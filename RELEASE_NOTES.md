@@ -1,38 +1,44 @@
-# Virtualoc v1.0.0 — Première release
+# Virtualoc v1.0.9 — Ouverture sur la position réelle ou le dernier point, bandeau éphémère
 
-Première release publique de Virtualoc : déplacez la position de votre
-iPhone ou iPad (iOS 17.4+) d'un point au prochain, directement sur
-l'appareil, **sans ordinateur au quotidien**.
+Cette version s'occupe de trois demandes d'usage : l'écran de chargement,
+la position à l'ouverture de l'app et le bandeau de statut.
 
 ## Nouveautés
 
-- **Mode Direct** : saut instantané vers le point choisi, plafonné à
-  1 saut par minute (compte à rebours affiché).
-- **Mode Trajet A → B** : déplacement continu à la vitesse définie dans
-  les paramètres (À pied 5 / Vélo 15 / Voiture 50 km/h ou réglage fin,
-  enregistrée comme vitesse par défaut). Arrêt en route = nouveau départ.
-- **Point de départ automatique** : position réelle, ou dernier point créé.
-- **Choix du point** : épingle sur la carte, recherche d'adresse, coordonnées
-  (virgule française acceptée), favoris et points récents.
-- **Checklist guidée en français** : Wi-Fi, LocalDevVPN, fichier de pairing
-  de l'appareil (import intégré), autorisation de localisation.
-- **Moteur réel branché** : cœur LocSim (MIT) + bibliothèque idevice
-  (téléchargée et vérifiée en CI), maintien de la position toutes les 30 s.
-- Interface entièrement en français, écran unique pensé pour l'iPad,
-  cibles tactiles de 56 pt.
+- **Ouverture sur la position réelle ou le dernier point** : au lancement,
+  la carte et la sélection se placent sur votre position réelle ; tant
+  qu'elle n'est pas encore connue, l'app s'ouvre sur le **dernier point
+  simulé mémorisé sur l'iPad**. Dès que la position réelle arrive (et si
+  vous n'avez encore rien choisi), elle prend le relais.
+- **Bandeau éphémère** : le bandeau de statut n'est plus permanent. Il
+  apparaît à chaque nouveau point ou début de trajet, s'efface tout seul
+  après **5 secondes maximum** et peut être retiré immédiatement d'un
+  toucher sur ✕. L'état complet reste lisible dans le panneau de contrôle.
+- **Écran de chargement raccord** : l'écran de lancement système et
+  l'écran de chargement de l'app affichent désormais exactement la même
+  chose — fond vert profond du logo + logo de l'app au centre — pour une
+  transition sans changement visible. (Le splash ne « clignote » plus
+  entre deux couleurs.)
+- **« Ma position » fiabilisé** : le toucher sur « Ma position » met la
+  sélection à jour dès que la position réelle arrive (elle était parfois
+  lue une fraction de seconde trop tôt et restait sans effet).
+- **Retour à la position réelle** : le bouton ramène la sélection et la
+  carte sur votre position réelle, et oublie le dernier point mémorisé.
+
+## Pourquoi pas plus ?
+
+Le crash des versions précédentes (v1.0.4 → v1.0.6) venait du mécanisme de
+localisation d'arrière-plan, retiré depuis la v1.0.7. Cette version ne le
+réintroduit pas : le maintien en arrière-plan reste l'audio silencieux
+durci (v1.0.8).
 
 ## Installation
 
-1. Téléchargez `Virtualoc-v1.0.0-unsigned.ipa` (asset de cette release).
+1. Téléchargez `Virtualoc-v1.0.9-unsigned.ipa` (asset de cette release).
 2. Installez-le avec **SideStore** (signature Apple ID gratuit, 7 jours
    renouvelables automatiquement).
 3. Activez le **Mode développeur** iOS si nécessaire.
-4. Générez le **fichier de pairing propre à votre appareil** (une seule
-   fois, sur ordinateur, via iLoader → Export), transférez-le sur l'iPad
-   et importez-le depuis la checklist de l'app. Ce fichier est secret :
-   ne le partagez jamais.
-5. Connectez **LocalDevVPN**, ouvrez Virtualoc, vérifiez la checklist,
-   simulez un point et testez dans **Plans**.
+4. Le fichier de pairing et LocalDevVPN restent valables : rien à refaire.
 
 Le guide complet (prérequis, limites, dépannage) est dans le
 [README](https://github.com/rmnbrz/Virtualoc#installation).
