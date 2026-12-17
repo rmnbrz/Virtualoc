@@ -4,6 +4,44 @@ Convention : chaque archive livrée s'appelle Virtualoc-vMAJOR.MINOR.zip
 et n'est jamais écrasée. Incrémenter MINOR pour un correctif ou un ajout,
 MAJOR pour une évolution importante du projet.
 
+v1.20 — déc. 2026
+  - CARTOGRAPHIE : maintien du centre et du niveau de zoom lors d'un
+    changement d'app et d'un retour du mode arrière-plan. Le dernier
+    MapViewport est gardé dans AppState pendant la session et alimenté à la
+    fin des gestes MapKit et des recentrages programmatiques ; si SwiftUI
+    réaffiche MapPanelView, le cadrage est restauré sans nouveau recentrage.
+    Les demandes focusRequest sont consommées une seule fois. Un lancement
+    complet conserve le comportement v1.17 : position réelle / dernier point.
+  - CHECKLIST : la carte d'installation disparaît lorsque TOUS les items
+    sont .ok (Wi-Fi, VPN, pairing, localisation « Toujours ») ; elle revient
+    automatiquement si une condition retombe en warning/missing. Le guide
+    d'installation reste accessible séparément.
+  - FAVORIS : ajout d'un bouton moins rouge, cible tactile 56 pt, à chaque
+    pastille ; confirmation de suppression ; PlaceStore supprime par UUID et
+    persiste aussitôt dans favoris.json.
+  - Version de l'app incrémentée : 1.0.11 (build 11). RELEASE_NOTES.md et
+    README.md actualisés.
+  - Archive de développement incrémentée selon la convention : v1.20.
+
+v1.19 — déc. 2026
+  - PUBLICATION EN UNE COMMANDE (Windows) : nouveau script local
+    publish.ps1 : pousse le code, puis déclenche le workflow GitHub unique
+    de compilation + release. Il vérifie que le tag correspond à
+    MARKETING_VERSION et à l'en-tête RELEASE_NOTES.md ; les scripts
+    push-github.ps1 / create-release.ps1 restent disponibles séparément.
+  - EFFICACITÉ CI : build-ipa.yml ne se lance plus automatiquement sur
+    chaque push ; il reste lançable manuellement pour obtenir un artifact.
+    Le chemin de publication compile une seule fois, puis ne crée le tag
+    et la release qu'après la réussite du build et du contrôle Info.plist.
+  - release.yml : accepte aussi workflow_dispatch avec un tag ; en mode
+    manuel, crée le tag sur le commit compilé uniquement après succès.
+  - publish.ps1 est ajouté au .gitignore et à la liste des scripts locaux
+    retirés du suivi git : il ne retournera pas dans le dépôt.
+  - README mis à jour : commande unique, déroulé CI et procédure de build
+    seul décrits séparément.
+  - Le code app reste v1.0.10 (aucun changement fonctionnel iOS dans cette
+    archive) ; le numéro d'archive développeur passe à v1.19.
+
 v1.18 — déc. 2026
   - CAUSE RACINE ENFIN TROUVÉE (et corrigée) : l'IPA publié embarquait un
     Info.plist VIDE généré par XcodeGen. Le bloc `info:` de project.yml

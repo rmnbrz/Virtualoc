@@ -66,11 +66,14 @@ d'adresse, coordonnées, favori, point récent) et la façon de l'atteindre.
 
 Autour de ces deux modes :
 
-- **Checklist guidée** au premier écran : Wi-Fi, LocalDevVPN, fichier de
-  pairing, autorisation de localisation — chaque étape est expliquée en
-  français avec l'action à faire.
-- **Import du fichier de pairing** intégré (bouton dans la checklist).
-- **Favoris en pastilles** et **points récents** : vos lieux habituels en un toucher.
+- **Checklist guidée** tant qu'un prérequis manque : Wi-Fi, LocalDevVPN,
+  fichier de pairing, autorisation « Toujours ». Elle se masque dès que tout
+  est validé et réapparaît automatiquement si une condition n'est plus remplie.
+- **Import du fichier de pairing** intégré à la checklist.
+- **Favoris en pastilles**, supprimables individuellement (bouton « − » et
+  confirmation), et **points récents** : vos lieux habituels en un toucher.
+- **Carte conservée au retour** d'une autre app : centre et niveau de zoom
+  restent inchangés quand Virtualoc revient du mode arrière-plan (v1.20).
 - **Recherche d'adresse** via le service Apple (sans clé ni compte).
 - **Bandeau de statut éphémère** à chaque nouveau point ou début de trajet :
   5 secondes maximum, retirable d'un toucher sur ✕ (v1.17).
@@ -121,8 +124,11 @@ Autour de ces deux modes :
    ⚠️ Ce fichier est un secret d'appareil : ne le partagez jamais, ne le
    publiez jamais, ne le versionnez jamais (il est exclu par `.gitignore`).
 5. Ouvrez **LocalDevVPN** et touchez **Connecter**.
-6. Ouvrez **Virtualoc** : la checklist doit être au vert (Wi-Fi, VPN, pairing).
-   Au premier lancement, la connexion de départ peut prendre quelques secondes
+6. Ouvrez **Virtualoc** : la checklist reste visible tant qu'un prérequis
+   manque. Une fois toutes les lignes validées (vertes), elle se masque pour
+   libérer de la place ; si le Wi-Fi, le VPN, le pairing ou l'autorisation
+   « Toujours » manque ensuite, elle réapparaît. Au premier lancement, la
+   connexion de départ peut prendre quelques secondes
    (montage de l'image développeur DDI, ~20 Mo téléchargés une seule fois).
 7. **Premier test** : choisissez un point, touchez **Direct**, puis ouvrez
    **Plans** pour vérifier que la position suit. Terminez par
@@ -149,6 +155,9 @@ Notes d'usage :
   de trajet (retirable d'un toucher sur ✕) ; « Arrêter le trajet ici » fait
   de la position courante le nouveau départ. L'état complet reste visible
   dans le panneau (« Point de départ », compte à rebours, etc.).
+- En revenant de l'app cible, la carte garde le même cadrage et le même zoom.
+  Une nouvelle ouverture complète de Virtualoc continue à privilégier la
+  position réelle ou le dernier point, conformément au comportement v1.17.
 - Gardez Virtualoc ouverte ou en arrière-plan pendant la simulation :
   iOS réinitialise la position simulée si le canal reste silencieux trop
   longtemps (Virtualoc renvoie donc la position toutes les 30 secondes).
@@ -182,7 +191,7 @@ d'appareil, pas de l'application :
 
 | Symptôme | Vérification |
 |---|---|
-| La checklist bloque sur « LocalDevVPN » | Ouvrez LocalDevVPN, touchez **Connecter**, attendez « Connecté », puis revenez dans Virtualoc |
+| La checklist bloque sur « LocalDevVPN » | Ouvrez LocalDevVPN, touchez **Connecter**, attendez « Connecté », puis revenez dans Virtualoc. La checklist se masque quand toutes les lignes sont vertes et réapparaît si un prérequis manque |
 | « Fichier d'autorisation manquant » | Importez le fichier de pairing **de cet appareil** via le bouton de la checklist ; un fichier d'un autre appareil ne fonctionnera pas |
 | La position ne change pas dans l'app cible | Fermez complètement l'app cible et rouvrez-la ; vérifiez le bandeau de statut de Virtualoc |
 | Erreur au premier lancement | Laissez le montage DDI se terminer (quelques dizaines de secondes), restez sur le Wi-Fi, puis réessayez |
@@ -197,20 +206,31 @@ Le projet se compile **sans Mac** via GitHub Actions : le workflow
 et vérifie (SHA-256) le framework `IDevice.xcframework`, génère le projet
 XcodeGen et produit `Virtualoc-unsigned.ipa` en artifact.
 
-Depuis un PC Windows, le script fourni fait tout :
+Depuis un PC Windows, publiez une nouvelle version en **une seule commande** :
 
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\push-github.ps1
+.\publish.ps1 -Tag v1.0.11
 ```
 
-(`push-github.sh` sous macOS/Linux.) Il vérifie Git et GitHub CLI, vous
-connecte, crée le dépôt public `Virtualoc` s'il n'existe pas, refuse de
-versionner tout fichier de pairing, puis pousse le code — le build démarre
-automatiquement. 💡 Un dépôt **public** donne des minutes GitHub Actions
-illimitées sur les runners standard. Ces scripts de publication sont des
-**outils locaux** : ils restent sur votre PC, sont ignorés par git
-(`.gitignore`) et ne figurent pas dans le dépôt.
+Avant la commande, mettez à jour `MARKETING_VERSION` et
+`CURRENT_PROJECT_VERSION` dans `project.yml`, ainsi que l'en-tête et le
+contenu de `RELEASE_NOTES.md`, avec le même numéro. `publish.ps1` pousse
+alors le code sur GitHub puis lance le workflow de release : GitHub compile
+l'IPA, vérifie son `Info.plist`, crée le tag **uniquement si le build
+réussit**, puis publie la release avec l'IPA. Une seule compilation macOS
+est nécessaire.
+
+Le workflow `build-ipa.yml` reste disponible manuellement dans
+**GitHub > Actions > Compiler Virtualoc (IPA) > Run workflow** pour obtenir
+un artifact sans créer de release. Un simple `push-github.ps1` pousse le
+code, mais ne lance plus de build automatique (cela évite la compilation
+en double au moment d'une publication).
+
+Les outils `publish.ps1`, `push-github.ps1` et `create-release.ps1` sont des
+**scripts locaux** : ils restent sur votre PC, sont ignorés par git
+(`.gitignore`) et ne figurent pas dans le dépôt. `push-github.sh` et
+`create-release.sh` sont également fournis pour macOS/Linux.
 
 Alternative avec un Mac et Xcode :
 
@@ -223,35 +243,46 @@ xcodebuild -project Virtualoc.xcodeproj -scheme Virtualoc \
 
 ## Publier une release
 
-Les releases GitHub sont produites par le workflow
-`.github/workflows/release.yml`, **déclenché par un tag** `v*` : il compile
-l'IPA comme le workflow classique, puis crée la release GitHub et y joint
-l'IPA (`Virtualoc-vX.Y.Z-unsigned.ipa`), avec les notes de
-`RELEASE_NOTES.md`. L'asset de release est conservé durablement — contrairement
-aux artifacts de build (14 jours).
+Le workflow `.github/workflows/release.yml` compile l'IPA, vérifie le plist
+embarqué et crée la release GitHub en **une seule action**. Il peut être
+lancé par le script Windows `publish.ps1` (recommandé) ou par un tag poussé
+manuellement. L'asset de release est durable, contrairement aux artifacts
+de compilation seule (14 jours).
 
-Pour publier (après avoir poussé le code à jour avec `push-github.ps1`) :
+La procédure recommandée (après avoir mis à jour le numéro de version dans
+`project.yml` et `RELEASE_NOTES.md`) est :
 
 ```powershell
-.\create-release.ps1            # tag v1.0.0 par défaut
-.\create-release.ps1 -Tag v1.1.0
+.\publish.ps1 -Tag v1.0.11
 ```
 
-Le script vérifie que le code local est bien synchronisé avec GitHub, pose
-le tag et le pousse. Suivez le workflow « Release Virtualoc (IPA) » dans
-l'onglet Actions : à la fin, l'IPA apparaît dans la page Releases.
-(`create-release` est, comme `push-github`, un outil local ignoré par git.)
+Cette commande pousse le code, puis demande le workflow de publication ;
+le tag est créé seulement après une compilation et une vérification
+réussies. Suivez **Release Virtualoc (IPA)** dans l'onglet Actions.
+
+Pour garder les deux étapes séparées, les anciens scripts restent
+utilisables :
+
+```powershell
+.\push-github.ps1
+.\create-release.ps1 -Tag v1.0.11
+```
+
+Ils déclenchent eux aussi le workflow de compilation + release, mais le tag
+est alors poussé avant le build. `publish.ps1` est préférable : un seul
+lancement, une seule compilation, et aucun tag créé si la compilation
+échoue. Tous ces scripts sont des outils locaux ignorés par git.
 
 ## Architecture
 
 ```
 Virtualoc/
 ├── .github/workflows/
-│   ├── build-ipa.yml        # Compilation sans Mac à chaque push sur main (artifact)
-│   └── release.yml          # Release GitHub à chaque tag v* (IPA joint, durable)
+│   ├── build-ipa.yml        # Compilation seule, lancée manuellement (artifact)
+│   └── release.yml          # Compilation + release dans une seule action
 ├── project.yml              # Projet XcodeGen (iOS 17.4+, iPhone + iPad, package LocSimCore)
 ├── RELEASE_NOTES.md         # Notes de la release en cours
-├── (push-github / create-release : scripts locaux PC, hors dépôt — voir .gitignore)
+├── (publish / push-github / create-release : scripts locaux, hors dépôt — voir .gitignore)
 ├── VERSION.txt              # Historique des archives de développement livrées
 ├── THIRD_PARTY/             # Attributions LocSim (MIT) et idevice
 ├── Packages/LocSimCore/     # Package local repris de LocSim (logique pure)
@@ -267,8 +298,8 @@ Virtualoc/
     ├── Core/                        # Cœur LocSim (MIT) : DeviceLink, PairingStore, DDIStore, PortResolver…
     └── Views/
         ├── ContentView.swift        # Écran unique adaptatif + bandeau de statut
-        ├── MapPanelView.swift       # Carte, recherche d'adresse, épingle
-        ├── ControlPanelView.swift   # Checklist (+ import pairing), départ, destination, favoris, Direct
+        ├── MapPanelView.swift       # Carte, cadrage/zoom conservés au retour, recherche, épingle
+        ├── ControlPanelView.swift   # Checklist auto-masquée, pairing, destination, favoris supprimables, Direct
         ├── TravelPanelView.swift    # Départ A → B, vitesse par défaut, démarrage/arrêt du trajet
         └── HelpViews.swift          # Guide d'installation et dépannage en français
 ```

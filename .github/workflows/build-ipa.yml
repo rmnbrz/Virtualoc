@@ -1,6 +1,10 @@
 name: Compiler Virtualoc (IPA)
 
-# Compilation sans Mac : GitHub Actions utilise un Mac dans le cloud.
+# Compilation seule (sans publication) : lancer manuellement depuis
+# GitHub > Actions > Compiler Virtualoc (IPA) > Run workflow.
+# La publication habituelle passe par publish.ps1 et release.yml, qui
+# compile une seule fois puis joint l'IPA à la release.
+#
 # Le fichier project.yml, Sources/, Resources/, Packages/ et .github/
 # doivent être à la RACINE du dépôt GitHub (pas dans un sous-dossier).
 #
@@ -9,8 +13,6 @@ name: Compiler Virtualoc (IPA)
 # (le fichier de pairing ne doit JAMAIS être versionné).
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

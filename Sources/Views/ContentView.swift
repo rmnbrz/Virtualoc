@@ -30,6 +30,9 @@ struct ContentView: View {
     @State private var showBanner = false
     // v1.17 : un seul recentrage automatique par lancement sur la position réelle.
     @State private var openingSeedFromRealDone = false
+    // Le bloc d'ouverture ne doit pas se rejouer si SwiftUI réaffiche la vue
+    // après un retour depuis une autre application.
+    @State private var openingSelectionSeeded = false
 
     var body: some View {
         Group {
@@ -128,6 +131,8 @@ struct ContentView: View {
         // défaut (position réelle pas encore connue), sur le dernier point
         // mémorisé. La carte se recentre dessus.
         .onAppear {
+            guard !openingSelectionSeeded else { return }
+            openingSelectionSeeded = true
             if let last = appState.lastPoint {
                 appState.seedOpeningSelection(latitude: last.latitude,
                                               longitude: last.longitude,

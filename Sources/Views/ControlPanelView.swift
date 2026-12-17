@@ -15,6 +15,7 @@ struct ControlPanelView: View {
     @State private var errorText: String?
     @State private var now = Date()
     @State private var showPairingImporter = false
+    @State private var favoriteToRemove: Place?
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.spacing) {
@@ -24,6 +25,7 @@ struct ControlPanelView: View {
             modeControls
             realPositionButton
         }
+        .animation(.easeInOut(duration: 0.25), value: setup.allChecksPassed)
         .sheet(isPresented: $showAddFavorite) {
             FavoriteNameSheet(name: $favoriteName) {
                 if let lat = appState.selectedLatitude, let lon = appState.selectedLongitude {
@@ -31,6 +33,20 @@ struct ControlPanelView: View {
                 }
                 favoriteName = ""
             }
+        }
+        .confirmationDialog("Retirer ce favori ?", isPresented: Binding(
+            get: { favoriteToRemove != nil },
+            set: { if !$0 { favoriteToRemove = nil } }
+        ), titleVisibility: .visible) {
+            if let place = favoriteToRemove {
+                Button("Retirer « \(place.name) »", role: .destructive) {
+                    store.removeFavorite(id: place.id)
+                    favoriteToRemove = nil
+                }
+            }
+            Button("Annuler", role: .cancel) { favoriteToRemove = nil }
+        } message: {
+            Text("Le favori sera supprimé de cet iPad. Vous pourrez le recréer à tout moment.")
         }
         // Sélecteur de fichiers pour le pairing : SANS ce modificateur,
         // le bouton « Importer » bascule showPairingImporter dans le vide
@@ -55,37 +71,43 @@ struct ControlPanelView: View {
 
     // MARK: - Checklist d'installation
 
+    @ViewBuilder
     private var checklistCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("Installation", systemImage: "checklist")
-                .font(.headline)
-            ForEach(setup.items) { item in
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: iconName(for: item.status))
-                        .foregroundStyle(color(for: item.status))
-                        .frame(width: 24)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title).font(.subheadline.weight(.medium))
-                        Text(item.detail)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+        // Une fois toutes les conditions au vert, la checklist disparaît
+        // pour alléger le panneau ; elle revient si un prérequis manque.
+        if !setup.allChecksPassed {
+            VStack(alignment: .leading, spacing: 12) {
+                Label("Installation", systemImage: "checklist")
+                    .font(.headline)
+                ForEach(setup.items) { item in
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: iconName(for: item.status))
+                            .foregroundStyle(color(for: item.status))
+                            .frame(width: 24)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.title).font(.subheadline.weight(.medium))
+                            Text(item.detail)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
+                    .accessibilityElement(children: .combine)
                 }
-                .accessibilityElement(children: .combine)
-            }
-            if !setup.hasPairingFile {
-                Button {
-                    showPairingImporter = true
-                } label: {
-                    Label("Importer le fichier d'autorisation", systemImage: "folder.badge.plus")
+                if !setup.hasPairingFile {
+                    Button {
+                        showPairingImporter = true
+                    } label: {
+                        Label("Importer le fichier d'autorisation", systemImage: "folder.badge.plus")
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .accessibilityHint("Choisir le fichier Remote Pairing de cet iPad, créé une fois sur ordinateur")
                 }
-                .buttonStyle(SecondaryButtonStyle())
-                .accessibilityHint("Choisir le fichier Remote Pairing de cet iPad, créé une fois sur ordinateur")
             }
+            .padding(DS.spacing)
+            .cardStyle()
+            .transition(.opacity.combined(with: .move(edge: .top)))
         }
-        .padding(DS.spacing)
-        .cardStyle()
     }
 
     private func iconName(for status: CheckStatus) -> String {
@@ -166,15 +188,34 @@ struct ControlPanelView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 10) {
                         ForEach(store.favorites) { place in
-                            Button {
-                                appState.setPlace(place)
-                            } label: {
-                                FavoriteChip(name: place.name,
-                                             isSelected: appState.selectedLatitude != nil &&
-                                                         abs((appState.selectedLatitude ?? 0) - place.latitude) < 0.00001)
+                            HStack(spacing: 2) {
+                                Button {
+                                    appState.setPlace(place)
+                                } label: {
+                                    FavoriteChip(name: place.name,
+                                                 isSelected: appState.selectedLatitude != nil &&
+                                                             abs((appState.selectedLatitude ?? 0) - place.latitude) < 0.00001)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Choisir le favori \(place.name) comme destination")
+
+                                Button(role: .destructive) {
+                                    favoriteToRemove = place
+                                } label: {
+                                    Image(systemName: "minus.circle.fill")
+                                        .font(.title3)
+                                        .foregroundStyle(DS.stopRed)
+                                        .frame(minWidth: DS.minTapHeight,
+                                               minHeight: DS.minTapHeight)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Retirer \(place.name) des favoris")
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Choisir le favori \(place.name) comme destination")
+                            .padding(.trailing, 4)
+                            .background(Color(.secondarySystemBackground))
+                            .clipShape(Capsule())
+                            .overlay(Capsule().stroke(Color(.separator), lineWidth: 1))
                         }
                     }
                     .padding(.vertical, 2)

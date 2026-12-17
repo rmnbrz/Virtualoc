@@ -30,3 +30,4 @@ push-github.ps1
 push-github.sh
 create-release.ps1
 create-release.sh
+publish.ps1

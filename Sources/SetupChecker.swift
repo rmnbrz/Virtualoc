@@ -3,7 +3,7 @@ import Network
 import CoreLocation
 import Darwin
 
-enum CheckStatus {
+enum CheckStatus: Equatable {
     case ok, warning, missing, unknown
 }
 
@@ -180,6 +180,13 @@ final class SetupChecker: NSObject, ObservableObject, CLLocationManagerDelegate 
         case .authorizedWhenInUse: return .warning
         default: return .warning
         }
+    }
+
+    /// Vrai quand toutes les lignes de la checklist sont validées (vertes).
+    /// L'interface masque alors la carte d'installation ; elle réapparaît
+    /// automatiquement dès qu'un prérequis n'est plus satisfait.
+    var allChecksPassed: Bool {
+        items.allSatisfy { $0.status == .ok }
     }
 
     /// Conditions minimales pour tenter une simulation avec le moteur réel.

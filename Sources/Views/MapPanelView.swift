@@ -27,9 +27,11 @@ struct MapPanelView: View {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var setup: SetupChecker
     @EnvironmentObject private var engine: CoreEngineAdapter
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var cameraPosition: MapCameraPosition = .automatic
     @State private var searchResults: [Place] = []
+    @State private var didInitializeCamera = false
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -49,15 +51,28 @@ struct MapPanelView: View {
         // v1.17 : recentrage demandé (ouverture de l'app sur la position
         // réelle ou le dernier point, bouton « Ma position »).
         .onChange(of: appState.focusRequest) { _, request in
-            if let request {
-                focus(on: CLLocationCoordinate2D(latitude: request.latitude, longitude: request.longitude))
-            }
+            guard let request else { return }
+            focus(on: CLLocationCoordinate2D(latitude: request.latitude, longitude: request.longitude))
+            appState.consumeFocusRequest(request)
         }
-        // Repli à l'apparition de la carte : une demande de recentrage
-        // posée avant l'affichage de la vue ne déclenche pas onChange.
+        // Au retour au premier plan, réapplique explicitement le dernier
+        // cadrage : MapKit peut reconstruire sa surface même si la vue SwiftUI
+        // reste montée (donc sans nouvel onAppear).
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, let viewport = appState.mapViewport, viewport.isValid else { return }
+            restore(viewport)
+        }
+        // Initialisation unique. Si SwiftUI réaffiche la carte au retour
+        // d'une autre app, on restaure d'abord le cadrage conservé en mémoire
+        // (centre + zoom) et jamais une ancienne demande de recentrage.
         .onAppear {
-            if let request = appState.focusRequest {
+            guard !didInitializeCamera else { return }
+            didInitializeCamera = true
+            if let viewport = appState.mapViewport, viewport.isValid {
+                restore(viewport)
+            } else if let request = appState.focusRequest {
                 focus(on: CLLocationCoordinate2D(latitude: request.latitude, longitude: request.longitude))
+                appState.consumeFocusRequest(request)
             } else if let selected = appState.selectedCoordinate {
                 focus(on: selected)
             }
@@ -85,6 +100,18 @@ struct MapPanelView: View {
                                            longitude: coordinate.longitude,
                                            name: "Épingle déposée")
                 }
+            }
+            // Sauvegarde centre + niveau de zoom quand le geste de caméra
+            // se termine. Cela permet de restaurer le cadrage si SwiftUI
+            // réaffiche MapKit après un changement d'app.
+            .onMapCameraChange(frequency: .onEnd) { context in
+                let region = context.region
+                appState.rememberMapViewport(
+                    centerLatitude: region.center.latitude,
+                    centerLongitude: region.center.longitude,
+                    latitudeDelta: region.span.latitudeDelta,
+                    longitudeDelta: region.span.longitudeDelta
+                )
             }
         }
         .ignoresSafeArea()
@@ -206,9 +233,22 @@ struct MapPanelView: View {
         .clipShape(Capsule())
     }
 
+    private func restore(_ viewport: MapViewport) {
+        cameraPosition = .region(MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: viewport.centerLatitude,
+                                           longitude: viewport.centerLongitude),
+            span: MKCoordinateSpan(latitudeDelta: viewport.latitudeDelta,
+                                   longitudeDelta: viewport.longitudeDelta)
+        ))
+    }
+
     private func focus(on coordinate: CLLocationCoordinate2D) {
         let region = MKCoordinateRegion(center: coordinate,
                                         span: MKCoordinateSpan(latitudeDelta: 0.05, longitudeDelta: 0.05))
         cameraPosition = .region(region)
+        appState.rememberMapViewport(centerLatitude: region.center.latitude,
+                                     centerLongitude: region.center.longitude,
+                                     latitudeDelta: region.span.latitudeDelta,
+                                     longitudeDelta: region.span.longitudeDelta)
     }
 }

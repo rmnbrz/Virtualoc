@@ -1,69 +1,52 @@
-# Virtualoc v1.0.10 — Cause racine trouvée : arrière-plan rétabli, lancement réparé
+# Virtualoc v1.0.11 — Carte conservée, checklist allégée, favoris supprimables
 
-Cette version corrige le défaut de fond qui expliquait **tout l'historique**
-des versions précédentes : l'IPA publié embarquait un `Info.plist` vide
-généré par XcodeGen au lieu du vrai fichier du projet.
+Cette version améliore l'ergonomie quotidienne sans modifier le moteur réel
+ni les mécanismes de simulation en arrière-plan.
 
-## Le défaut de fond (corrigé)
+## Carte : conserver le cadrage au retour
 
-Depuis la v1.3, le fichier `project.yml` demandait à XcodeGen de *régénérer*
-un `Info.plist` minimal, ce qui **écrasait** le nôtre au moment de la
-compilation en CI. L'app publiée n'avait donc :
+- Virtualoc mémorise en mémoire le **centre et le niveau de zoom** de la carte
+  à la fin de chaque déplacement ou zoom.
+- En revenant à Virtualoc après avoir ouvert une autre app, la carte garde son
+  cadrage au lieu de se recentrer et de réinitialiser le zoom.
+- Les demandes de recentrage sont consommées une seule fois ; une ancienne
+  demande ne peut plus déplacer la carte si SwiftUI réaffiche la vue.
+- Un vrai redémarrage de l'app continue à s'ouvrir sur la position réelle ou
+  le dernier point simulé, comme en v1.17.
 
-- **aucun `UIBackgroundModes`** → le maintien en arrière-plan (audio comme
-  localisation) ne pouvait pas fonctionner, et activer la localisation
-  d'arrière-plan faisait planter l'app (c'est le crash des v1.0.4 → v1.0.6) ;
-- **aucune description de localisation** dans le plist ;
-- **aucun `UILaunchScreen`** → l'écran de lancement système était noir :
-  c'était le « flash sombre » avant l'écran de chargement ;
-- **aucun partage de fichiers** (dépôt du pairing par Documents).
+## Checklist : disparaît quand tout est validé
 
-Le bloc fautif est supprimé, et une **vérification automatique** dans les
-deux workflows CI contrôle désormais le plist réellement embarqué dans
-l'app : le build échoue si une clé vitale manque.
+- La carte d'installation se masque dès que toutes les conditions sont au
+  vert : Wi-Fi, LocalDevVPN, fichier de pairing et autorisation « Toujours ».
+- Elle réapparaît automatiquement si un prérequis manque (par exemple VPN
+  déconnecté ou Wi-Fi coupé), afin de conserver le diagnostic à portée de main.
+- Le guide d'installation reste accessible depuis son bouton habituel.
 
-## Déplacement en arrière-plan rétabli
+## Favoris : suppression simple et sûre
 
-- **Localisation d'arrière-plan** (`allowsBackgroundLocationUpdates`,
-  précision grossière, sans pause automatique) : le mécanisme fiable
-  d'iOS, désormais sûr puisque le plist est correct. Mesure de sécurité :
-  le drapeau n'est posé que si le plist de l'app contient bien le mode
-  `location` et si l'autorisation « Toujours » est accordée.
-- **Audio silencieux** en boucle conservé en renfort (volume 1 sur un
-  signal quasi nul, mixage avec les autres apps, reprise automatique).
-- **« Toujours autoriser » demandé au lancement**, après l'écran de
-  chargement — jamais au moment d'un déplacement.
-- Le bandeau indique l'état réel : « Arrière-plan : actif (audio +
-  localisation) », « (localisation) », « (audio silencieux) » ou
-  « (audio seul) — autorisez “Toujours”… ».
-- La checklist distingue « Toujours » (vert) de « Pendant l'utilisation »
-  (avertissement, avec le chemin de réglage).
+- Un bouton « − » de 56 pt est ajouté à chaque pastille de favori.
+- Une confirmation évite les suppressions accidentelles.
+- La suppression est immédiatement enregistrée sur l'iPad ; le favori peut
+  être recréé en choisissant le lieu et en l'ajoutant de nouveau.
 
-## Écran de lancement
+## Version et installation
 
-Avec `UILaunchScreen` enfin embarqué, l'écran de lancement système affiche
-le fond vert et le logo : le passage vers l'écran de chargement doit être
-une simple continuité, sans assombrissement.
-
-## Installation
-
-1. Téléchargez `Virtualoc-v1.0.10-unsigned.ipa` (asset de cette release).
-2. Installez-le avec **SideStore** (signature Apple ID gratuit, 7 jours
-   renouvelables automatiquement).
-3. Au premier lancement : acceptez « Pendant l'utilisation » **puis**
-   « Toujours » (deux questions successives, c'est normal).
-4. Le fichier de pairing et LocalDevVPN restent valables : rien à refaire.
-
-Le guide complet (prérequis, limites, dépannage) est dans le
-[README](https://github.com/rmnbrz/Virtualoc#installation).
+- Version de l'app : `1.0.11` (build `11`).
+- Téléchargez `Virtualoc-v1.0.11-unsigned.ipa` depuis la release, puis
+  installez-la avec SideStore. Le pairing, LocalDevVPN et les autorisations
+  déjà configurées restent valables.
+- L'archive de développement correspondante est `Virtualoc-v1.20.zip`.
 
 ## Limites connues
 
-- iPad Wi-Fi seul (ex. iPad 6 A1893) : pas de GPS matériel — testez dans
-  Plans avant un usage exigeant.
-- Signature gratuite SideStore : renouvellement 7 jours « au mieux »
-  (même Wi-Fi, LocalDevVPN actif, SideStore non fermé de force).
-- L'adresse IP reste celle de votre connexion réelle.
+- Le cadrage de la carte est conservé pendant la session en cours (notamment
+  lors d'un passage en arrière-plan). Après fermeture complète ou redémarrage
+  de l'app, elle reprend son comportement d'ouverture : position réelle ou
+  dernier point simulé.
+- iPad Wi-Fi seul (ex. iPad 6 A1893) : pas de GPS matériel — testez dans Plans
+  avant un usage exigeant.
+- Signature gratuite SideStore : renouvellement 7 jours « au mieux » ;
+  l'adresse IP reste celle de la connexion réelle.
 
 ## Crédits
 

@@ -56,7 +56,10 @@ struct SetupHelpView: View {
                             detail: "Wi-Fi → LocalDevVPN connecté → ouvrir l'app → choisir le prochain point → Direct ou Trajet → ouvrir l'app cible. Si l'app cible était déjà ouverte, fermez-la complètement et rouvrez-la.")
                     helpRow(icon: "eye.fill",
                             title: "Gardez l'app ouverte",
-                            detail: "La simulation s'arrête si l'app est fermée en la balayant. En arrière-plan, elle continue tant que l'app n'est pas tuée par le système.")
+                            detail: "La simulation s'arrête si l'app est fermée en la balayant. En arrière-plan, elle continue tant que l'app n'est pas tuée par le système. Au retour, la carte conserve son cadrage et son zoom.")
+                    helpRow(icon: "checkmark.circle.fill",
+                            title: "Checklist masquée quand tout est prêt",
+                            detail: "Quand Wi-Fi, VPN, pairing et autorisation « Toujours » sont validés, la checklist disparaît pour alléger l'écran. Elle revient automatiquement si un prérequis manque.")
                     helpRow(icon: "arrow.clockwise.circle.fill",
                             title: "Renouvellement tous les 7 jours",
                             detail: "SideStore renouvelle les signatures en arrière-plan (Wi-Fi + LocalDevVPN la nuit). Vérifiez le compteur « jours restants » dans SideStore le premier cycle, par sécurité vers le 5e jour.")

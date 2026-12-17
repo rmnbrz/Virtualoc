@@ -1,14 +1,15 @@
 name: Release Virtualoc (IPA)
 
-# Release GitHub déclenchée par un tag de version (ex. v1.0.0) :
-#   git tag v1.0.0 && git push origin v1.0.0
-# (ou le script fourni : .\create-release.ps1 sous Windows)
+# Workflow unique de publication : compile l'IPA, vérifie le plist,
+# puis crée la release GitHub et y joint l'IPA durable.
 #
-# Le workflow compile l'IPA comme build-ipa.yml, puis crée la release
-# GitHub et y joint l'IPA (Virtualoc-vX.Y.Z-unsigned.ipa). Contrairement
-# aux artifacts de build (conservés 14 jours), l'asset de release est
-# durable. Les notes de release viennent de RELEASE_NOTES.md à la racine
-# du dépôt (à mettre à jour avant de taguer une nouvelle version).
+# Deux déclencheurs :
+#   - workflow_dispatch (utilisé par .\publish.ps1) : le tag n'est créé
+#     qu'APRES une compilation réussie ; un échec ne laisse pas de tag mort.
+#   - push d'un tag v* : compatibilité avec .\create-release.ps1 / git.
+#
+# Le workflow de compilation seule (build-ipa.yml) reste lançable
+# manuellement pour obtenir un artifact de 14 jours.
 #
 # Astuce budget : dépôt PUBLIC = minutes Actions illimitées (runners
 # standard). Aucun secret dans ce projet (le pairing ne se versionne jamais).
@@ -17,6 +18,12 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Version à publier (vMAJOR.MINOR.PATCH)"
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -28,8 +35,42 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - name: Récupérer le projet (au tag)
+      - name: Récupérer le projet
         uses: actions/checkout@v5
+
+      # En publication manuelle, on construit d'abord la branche main ; le
+      # tag ne sera créé qu'après compilation et vérifications réussies.
+      - name: Déterminer et vérifier le tag
+        id: release_meta
+        env:
+          REQUESTED_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="$REQUESTED_TAG"
+            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+              echo "[X] Le tag $TAG existe déjà sur GitHub." >&2
+              exit 1
+            fi
+          else
+            TAG="$GITHUB_REF_NAME"
+          fi
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "[X] Format de tag invalide : $TAG (attendu vMAJOR.MINOR.PATCH)." >&2
+            exit 1
+          fi
+          PROJECT_VERSION=$(sed -nE 's/^[[:space:]]*MARKETING_VERSION:[[:space:]]*"([^"]+)".*/\1/p' project.yml | head -n 1)
+          if [ "$TAG" != "v$PROJECT_VERSION" ]; then
+            echo "[X] Le tag $TAG ne correspond pas à MARKETING_VERSION ($PROJECT_VERSION)." >&2
+            exit 1
+          fi
+          if ! grep -qE "^# Virtualoc ${TAG}([[:space:]]|$)" RELEASE_NOTES.md; then
+            echo "[X] L'en-tête de RELEASE_NOTES.md ne correspond pas à $TAG." >&2
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "asset=Virtualoc-${TAG}-unsigned.ipa" >> "$GITHUB_OUTPUT"
+          echo "Publication préparée : $TAG"
 
       - name: Choisir Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -80,10 +121,12 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
 
       - name: Fabriquer l'IPA versionnée
+        env:
+          ASSET: ${{ steps.release_meta.outputs.asset }}
         run: |
           mkdir -p Payload
           cp -R "$RUNNER_TEMP/Virtualoc.xcarchive/Products/Applications/Virtualoc.app" Payload/
-          zip -r "Virtualoc-${GITHUB_REF_NAME}-unsigned.ipa" Payload
+          zip -r "$ASSET" Payload
 
       # GARDE-FOU (v1.18) : vérifie l'Info.plist RÉELLEMENT embarqué dans
       # l'app. C'est un bloc `info:` dans project.yml qui, de la v1.3 à la
@@ -112,19 +155,20 @@ jobs:
       - name: Créer la release GitHub et joindre l'IPA
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release_meta.outputs.tag }}
+          ASSET: ${{ steps.release_meta.outputs.asset }}
         run: |
-          TAG="$GITHUB_REF_NAME"
-          ASSET="Virtualoc-${TAG}-unsigned.ipa"
           if gh release view "$TAG" >/dev/null 2>&1; then
             # Release déjà créée (re-run) : on remplace simplement l'IPA.
             gh release upload "$TAG" "$ASSET" --clobber
           else
-            # IMPORTANT (correctif v1.9) : l'asset doit suivre IMMÉDIATEMENT
-            # le tag, avant les options. Placé après --notes-file, il était
-            # ignoré silencieusement par gh (release créée sans IPA, job vert).
+            # Pour workflow_dispatch, gh crée le tag sur le commit compilé
+            # grâce à --target, uniquement après un build entièrement réussi.
+            # L'asset doit suivre immédiatement le tag, avant les options.
             gh release create "$TAG" "$ASSET" \
               --title "Virtualoc $TAG" \
-              --notes-file RELEASE_NOTES.md
+              --notes-file RELEASE_NOTES.md \
+              --target "$GITHUB_SHA"
           fi
           # Vérification finale : l'IPA doit figurer dans les assets publiés,
           # sinon le job échoue bruyamment plutôt que de passer en vert à tort.

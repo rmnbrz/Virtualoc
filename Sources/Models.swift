@@ -139,6 +139,24 @@ struct FocusRequest: Equatable {
     let longitude: Double
 }
 
+/// Fenêtre visible de la carte. Conservée en mémoire pendant que l'app passe
+/// en arrière-plan, pour restaurer exactement le centre et le zoom au retour.
+/// Elle n'est volontairement pas persistée entre deux lancements complets :
+/// une nouvelle ouverture peut ainsi se recaler sur la position réelle/dernier point.
+struct MapViewport: Equatable {
+    let centerLatitude: Double
+    let centerLongitude: Double
+    let latitudeDelta: Double
+    let longitudeDelta: Double
+
+    var isValid: Bool {
+        (-90...90).contains(centerLatitude) &&
+        (-180...180).contains(centerLongitude) &&
+        latitudeDelta.isFinite && longitudeDelta.isFinite &&
+        latitudeDelta > 0 && longitudeDelta > 0
+    }
+}
+
 @MainActor
 final class AppState: ObservableObject {
     @Published var mode: TravelMode = .direct
@@ -183,6 +201,10 @@ final class AppState: ObservableObject {
     /// Recentrage demandé de la carte (v1.17).
     @Published var focusRequest: FocusRequest?
 
+    /// Dernière fenêtre de carte visible pendant cette session (centre + zoom).
+    /// Empêche une réapparition de MapPanelView de réinitialiser la caméra.
+    @Published private(set) var mapViewport: MapViewport?
+
     /// Vrai après un toucher sur « Ma position » : la sélection sera
     /// mise à jour dès que la position réelle arrivera (v1.17).
     @Published var realSelectionPending = false
@@ -216,6 +238,28 @@ final class AppState: ObservableObject {
     /// Demande un recentrage de la carte sur la coordonnée donnée.
     func requestFocus(latitude: Double, longitude: Double) {
         focusRequest = FocusRequest(latitude: latitude, longitude: longitude)
+    }
+
+    /// La carte consomme chaque demande une seule fois : une ancienne demande
+    /// ne doit jamais recentrer la carte si sa vue réapparaît après un retour
+    /// depuis une autre application.
+    func consumeFocusRequest(_ request: FocusRequest) {
+        guard focusRequest?.id == request.id else { return }
+        focusRequest = nil
+    }
+
+    /// Enregistre le cadrage utilisé par MapKit (appelé à la fin d'un
+    /// déplacement/zoom et lors d'un recentrage programmatique).
+    func rememberMapViewport(centerLatitude: Double,
+                             centerLongitude: Double,
+                             latitudeDelta: Double,
+                             longitudeDelta: Double) {
+        let viewport = MapViewport(centerLatitude: centerLatitude,
+                                   centerLongitude: centerLongitude,
+                                   latitudeDelta: latitudeDelta,
+                                   longitudeDelta: longitudeDelta)
+        guard viewport.isValid else { return }
+        mapViewport = viewport
     }
 
     /// Mémorise le dernier point simulé (arrivée d'un saut direct, position

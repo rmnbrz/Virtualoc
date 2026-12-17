@@ -31,6 +31,13 @@ final class PlaceStore: ObservableObject {
         save(favorites, to: favoritesURL)
     }
 
+    func removeFavorite(id: UUID) {
+        let previousCount = favorites.count
+        favorites.removeAll { $0.id == id }
+        guard favorites.count != previousCount else { return }
+        save(favorites, to: favoritesURL)
+    }
+
     func isFavorite(latitude: Double, longitude: Double) -> Bool {
         let probe = Place(name: "", latitude: latitude, longitude: longitude)
         return favorites.contains(where: { $0.isSamePlace(as: probe) })
